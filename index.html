@@ -1,0 +1,1993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BandLift — AI IELTS Launch Prototype</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F7FB;
+      --surface: #FFFFFF;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --primary: #4F46E5;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --rose: #F43F5E;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.45); }
+      70% { transform: scale(1.03); box-shadow: 0 0 0 18px rgba(79, 70, 229, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+    }
+    .mic-recording { animation: pulseRing 1.5s infinite; }
+
+    @keyframes wave { 0%,100% { height: 8px; } 50% { height: 28px; } }
+    .wave-bar { animation: wave 1s ease-in-out infinite; }
+    .wave-bar:nth-child(2) { animation-delay: .12s; }
+    .wave-bar:nth-child(3) { animation-delay: .24s; }
+    .wave-bar:nth-child(4) { animation-delay: .36s; }
+    .wave-bar:nth-child(5) { animation-delay: .48s; }
+    .wave-bar:nth-child(6) { animation-delay: .2s; }
+    .wave-bar:nth-child(7) { animation-delay: .08s; }
+
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: fadeSlide 0.25s ease-out both; }
+
+    /* Animated SVG AI Teacher */
+    @keyframes teacherBreath { 0%,100% { transform: translateY(0px); } 50% { transform: translateY(-2.5px); } }
+    @keyframes teacherBlink { 0%,92%,100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+    @keyframes teacherTalk { 0%,100% { transform: scaleY(0.25); } 25% { transform: scaleY(1.0); } 50% { transform: scaleY(0.45); } 75% { transform: scaleY(0.9); } }
+    @keyframes teacherNod { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(2deg); } }
+    @keyframes soundRing { 0% { opacity: 0.7; transform: scale(0.92); } 100% { opacity: 0; transform: scale(1.22); } }
+    @keyframes floatSlow { 0%,100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
+
+    .teacher-head-group { transform-origin: 60px 68px; animation: teacherBreath 3.6s ease-in-out infinite; }
+    .teacher-eyes-group { transform-origin: 60px 53px; animation: teacherBlink 4.2s infinite; }
+    .teacher-float { animation: floatSlow 4s ease-in-out infinite; }
+
+    .avatar-speaking .teacher-head-group { animation: teacherNod 0.9s ease-in-out infinite; }
+    .avatar-speaking .teacher-mouth-talk { display: block; transform-origin: 60px 71px; animation: teacherTalk 0.28s ease-in-out infinite; }
+    .avatar-speaking .teacher-mouth-idle { display: none; }
+    .avatar-speaking .teacher-ring { animation: soundRing 1.1s ease-out infinite; transform-origin: 60px 60px; }
+    .avatar-speaking .teacher-ring-2 { animation: soundRing 1.1s ease-out 0.45s infinite; transform-origin: 60px 60px; }
+    .avatar-listening .teacher-head-group { transform: rotate(-2.5deg); transition: transform 0.3s ease; }
+    .avatar-listening .teacher-ring { stroke: #10B981; animation: soundRing 1.4s ease-out infinite; transform-origin: 60px 60px; }
+    .avatar-listening .teacher-mic-dot { fill: #10B981; }
+    .avatar-idle .teacher-mouth-talk { display: none; }
+    .avatar-idle .teacher-mouth-idle { display: block; }
+    .avatar-idle .teacher-ring, .avatar-idle .teacher-ring-2 { opacity: 0; }
+
+    .hl-cliche { background: #FEF3C7; color: #92400E; border-bottom: 2px solid #F59E0B; border-radius: 4px; padding: 1px 4px; cursor: pointer; font-weight: 500; }
+    .hl-strong { background: #D1FAE5; color: #065F46; border-bottom: 2px solid #10B981; border-radius: 4px; padding: 1px 4px; cursor: pointer; font-weight: 500; }
+    .hl-weak { background: #FFE4E6; color: #9F1239; border-bottom: 2px solid #F43F5E; border-radius: 4px; padding: 1px 4px; cursor: pointer; font-weight: 500; }
+
+    /* Dark Mode Theme */
+    body.dark { background: #0B1120; color: #F1F5F9; }
+    body.dark .bg-white { background-color: #111827 !important; }
+    body.dark .bg-white\/90, body.dark .bg-white\/95 { background-color: rgba(17,24,39,0.92) !important; }
+    body.dark .bg-\[\#F6F7FB\] { background-color: #0B1120 !important; }
+    body.dark .bg-slate-50 { background-color: #1E293B !important; }
+    body.dark .bg-slate-100 { background-color: #1E293B !important; }
+    body.dark .bg-slate-200\/70 { background-color: #1E293B !important; }
+    body.dark .border-slate-200, body.dark .border-slate-200\/80, body.dark .border-slate-100 { border-color: #1F2937 !important; }
+    body.dark .text-slate-900 { color: #F8FAFC !important; }
+    body.dark .text-slate-800 { color: #E2E8F0 !important; }
+    body.dark .text-slate-700 { color: #CBD5E1 !important; }
+    body.dark .text-slate-600 { color: #94A3B8 !important; }
+    body.dark .text-slate-500 { color: #94A3B8 !important; }
+    body.dark input, body.dark textarea { background-color: #1E293B !important; color: #F8FAFC !important; border-color: #334155 !important; }
+    body.dark .bg-indigo-50, body.dark .bg-indigo-50\/60, body.dark .bg-indigo-50\/70 { background-color: rgba(79,70,229,0.18) !important; }
+    body.dark .bg-emerald-50, body.dark .bg-emerald-50\/40 { background-color: rgba(16,185,129,0.14) !important; }
+    body.dark .bg-amber-50, body.dark .bg-amber-50\/40 { background-color: rgba(245,158,11,0.14) !important; }
+    body.dark .bg-rose-50 { background-color: rgba(244,63,94,0.14) !important; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-semibold shadow-xl flex items-center gap-2 transition-all"></div>
+  <div id="root" class="min-h-screen flex flex-col"></div>
+  <div id="modal-root" class="hidden fixed inset-0 z-50"></div>
+
+  <script>
+(()=>{
+const INK='#43335a', star=(x,y,s=1)=>`<path transform="translate(${x} ${y}) scale(${s})" d="M0-18Q3-3 18 0Q3 3 0 18Q-3 3-18 0Q-3-3 0-18Z" fill="#ffd66b"/>`;
+const line=(d,w=8,c=INK)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const EYES={
+ open:`<g class="blink" fill="${INK}"><ellipse cx="163" cy="213" rx="11" ry="14"/><ellipse cx="237" cy="213" rx="11" ry="14"/><circle cx="167" cy="208" r="4" fill="#fff"/><circle cx="241" cy="208" r="4" fill="#fff"/></g>`,
+ arc:line('M148 218Q163 196 178 218M222 218Q237 196 252 218'),
+ squint:line('M150 200L176 213L150 224M250 200L224 213L250 224'),
+ closed:line('M148 210Q163 228 178 210M222 210Q237 228 252 210'),
+ wink:line('M148 218Q163 196 178 218M250 200L224 213L250 224'),
+ sad:line('M145 196L175 186M255 196L225 186',6)+`<g fill="${INK}"><circle cx="163" cy="215" r="11"/><circle cx="237" cy="215" r="11"/></g>`
+};
+const MOUTH={
+ smile:line('M185 240Q200 255 215 240',6),
+ open:`<path class="talkable" d="M177 236Q200 232 223 236Q222 270 200 270T177 236Z" fill="#8d3f5c"/>`,
+ o:`<ellipse cx="200" cy="253" rx="12" ry="15" fill="#8d3f5c"/>`,
+ frown:line('M186 252Q200 238 214 252',6),
+ cat:line('M184 244Q192 256 200 245Q208 256 216 244',5)
+};
+const EXTRA={
+ listening:`<g class="waves">${line('M42 190Q25 225 42 260M358 190Q375 225 358 260',7,'#a993e0')}${line('M20 175Q-4 225 20 275M380 175Q404 225 380 275',6,'#a993e0')}</g>`,
+ thinking:`<g class="pulse" fill="#a993e0"><circle cx="305" cy="135" r="6"/><circle cx="325" cy="110" r="9"/><circle cx="350" cy="140" r="4"/></g>`,
+ happy:`<g class="pulse">${line('M55 140L75 153M70 108L88 130',9,'#ffd66b')}</g>`,
+ shy:`<path class="pulse" d="M70 135C25 108 45 75 70 97C95 75 115 108 70 135Z" fill="#f48fc0"/>`,
+ surprised:`<g class="pulse">${line('M62 95L68 128M90 90L90 124',9,'#ffd66b')}<g fill="#ffd66b"><circle cx="72" cy="148" r="5"/><circle cx="90" cy="145" r="5"/></g></g>`,
+ sad:`<g class="pulse" fill="#8fc7f2"><circle cx="146" cy="235" r="8"/><circle cx="254" cy="235" r="8"/></g>`,
+ sleepy:`<g class="pulse">${line('M55 130h22l-22 22h22M88 92h30l-30 30h30',7,'#a993e0')}</g>`,
+ excited:`<g class="pulse">${star(58,130,1.4)}${star(95,90,.8)}${star(352,160)}</g>`
+};
+EXTRA.laughing=EXTRA.happy;
+const STATES={idle:['open','smile'],listening:['open','smile'],thinking:['open','cat'],speaking:['open','open'],
+ happy:['arc','open'],laughing:['squint','open'],shy:['closed','cat'],surprised:['open','o'],
+ sad:['sad','frown'],sleepy:['closed','cat'],excited:['wink','open']};
+const CLOUD='M125 312C80 325 50 290 72 255C45 220 70 175 112 180C108 140 140 118 163 128C165 62 245 60 252 122C285 112 314 140 297 178C345 172 365 225 328 252C355 290 320 325 275 312C255 335 215 332 200 317C185 332 145 335 125 312Z';
+const hand=(x,r)=>`<ellipse cx="${x}" cy="265" rx="30" ry="23" transform="rotate(${r} ${x} 265)" fill="url(#g)" stroke="#b7a5dc" stroke-width="4"/>`;
+const CSS=`:host{display:inline-block;width:240px;aspect-ratio:1}svg{width:100%;height:100%;overflow:visible}
+.all{transform-origin:200px 320px;animation:float 5s ease-in-out infinite}
+.armL{transform-origin:100px 255px}.armR{transform-origin:300px 255px}.armL,.armR,.eyes{transition:transform .4s}
+.blink,.talkable{transform-box:fill-box;transform-origin:center}.blink{animation:blink 5s infinite}
+.pulse{animation:pulse 1.6s ease-in-out infinite}.waves{animation:pulse 2s infinite}
+[data-s=listening] .all{animation:lean 3.5s ease-in-out infinite}
+[data-s=thinking] .eyes{transform:translate(6px,-9px)}[data-s=thinking] .armR{transform:translate(-68px,22px)}
+[data-s=speaking] .all{animation:float 1.6s ease-in-out infinite}[data-s=speaking] .talkable{animation:talk .9s infinite}
+[data-s=speaking] .armL{animation:gl 2.6s ease-in-out infinite}[data-s=speaking] .armR{animation:gr 2.6s ease-in-out infinite}
+:is([data-s=happy],[data-s=excited],[data-s=laughing]) .all{animation:hop 1.4s ease-in-out infinite}
+:is([data-s=happy],[data-s=excited],[data-s=laughing]) .armL{transform:rotate(35deg)}
+:is([data-s=happy],[data-s=excited],[data-s=laughing]) .armR{transform:rotate(-35deg)}
+:is([data-s=shy],[data-s=sad]) .armL{transform:translate(45px,35px)}:is([data-s=shy],[data-s=sad]) .armR{transform:translate(-45px,35px)}
+[data-s=sleepy] .all{animation:float 8s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-7px)}}@keyframes hop{45%{transform:translateY(-18px)}}
+@keyframes lean{0%,100%{transform:scale(1.03)}50%{transform:scale(1.03) rotate(3deg)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes talk{0%,100%{transform:scaleY(.3)}30%{transform:scaleY(1)}55%{transform:scaleY(.5)}75%{transform:scaleY(.85)}}
+@keyframes gl{50%{transform:rotate(18deg)}}@keyframes gr{50%{transform:rotate(-18deg)}}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
+class Nimbus extends HTMLElement{
+ static observedAttributes=['state','plain'];
+ constructor(){super();this.attachShadow({mode:'open'})}
+ connectedCallback(){this.draw()} attributeChangedCallback(){this.draw()}
+ draw(){
+  if(!this.shadowRoot.firstChild){
+   this.shadowRoot.innerHTML=`<style>${CSS}</style><svg viewBox="0 0 400 400" role="img" aria-label="Nimbus, your tutor">
+<defs><radialGradient id="g" cx=".4" cy=".3" r=".75"><stop stop-color="#fff"/><stop offset=".6" stop-color="#ece5fa"/><stop offset="1" stop-color="#bfaee3"/></radialGradient></defs>
+<g class="deco"><path d="M330 38a38 38 0 1 0 42 55a32 32 0 0 1-42-55Z" fill="#ffd66b"/>${star(38,75)}${star(378,135,.7)}</g>
+<ellipse cx="200" cy="368" rx="105" ry="12" fill="#43335a" opacity=".18"/>
+<g class="all"><g fill="url(#g)" stroke="#b7a5dc" stroke-width="4"><ellipse cx="163" cy="325" rx="30" ry="23"/><ellipse cx="237" cy="325" rx="30" ry="23"/></g>
+<path d="${CLOUD}" fill="url(#g)" stroke="#c9b9ea" stroke-width="3"/>
+${line('M180 105Q192 84 216 85M122 163Q132 147 148 143M75 208Q80 198 90 195',10,'#fff')}
+<g fill="#f6a5cc" opacity=".65"><ellipse cx="132" cy="244" rx="21" ry="12"/><ellipse cx="268" cy="244" rx="21" ry="12"/></g>
+<g class="eyes"></g><g class="mouth"></g>
+<g class="armL">${hand(78,-25)}</g><g class="armR">${hand(322,25)}</g></g><g class="fx"></g></svg>`;
+  }
+  const s=STATES[this.getAttribute('state')]?this.getAttribute('state'):'idle', q=x=>this.shadowRoot.querySelector(x);
+  q('svg').dataset.s=s; q('.eyes').innerHTML=EYES[STATES[s][0]]; q('.mouth').innerHTML=MOUTH[STATES[s][1]];
+  q('.fx').innerHTML=EXTRA[s]||''; q('.deco').style.display=this.hasAttribute('plain')?'none':'';
+ }
+}
+customElements.define('nimbus-tutor',Nimbus);
+})();
+  </script>
+  <script>
+    // =========================================================================
+    // PERSISTENT STATE (sandbox-safe try/catch localStorage)
+    // =========================================================================
+    const STORAGE_KEY = 'bandlift_ielts_launch_v4';
+
+    const DEFAULT_STATE = {
+      view: 'welcome',     // 'welcome' | 'diagnostic' | 'results' | 'paywall' | 'app'
+      appTab: 'home',      // 'home' | 'speak' | 'write' | 'readlisten' | 'studio' | 'dna'
+      theme: 'light',
+      avatarColor: 'bg-indigo-600',
+      navHistory: [],
+      navFuture: [],
+      diagStep: 0,
+      isPremium: false,
+      plan: null,
+      xp: 140,
+      streak: 4,
+      weeklyActivity: [true, true, true, true, false, false, false],
+      activeTopic: 'environment', // cross-skill topic pack id
+      topicProgress: { environment: 35, technology: 20, education: 10, health: 0, urban: 25, work: 15 },
+      user: {
+        name: 'Alex',
+        currentBand: 6.0,
+        targetBand: 7.5,
+        examDays: 30,
+        hometown: 'Kathmandu',
+        hobby: 'coffee & hiking'
+      },
+      bands: { speaking: 6.0, writing: 5.5, reading: 6.5, listening: 6.0 },
+      diagAnswers: { speakingChoice: null, reading1: null, writingChoice: null },
+      dailyTasks: [
+        { id: 't1', title: 'Part 1 Speaking Upgrade', meta: '3 min · AI Teacher Coach', tab: 'speak', done: false, xp: 25 },
+        { id: 't2', title: 'Evidence-Pinning Trap Drill', meta: '4 min · Reading T/F/NG', tab: 'readlisten', done: false, xp: 20 },
+        { id: 't3', title: 'Anti-Template Rewrite', meta: '3 min · Writing Lab', tab: 'write', done: false, xp: 20 }
+      ],
+      errorDNA: [
+        { id: 'e1', skill: 'Speaking', label: 'Filler word overuse ("actually", "like")', rate: 62, severity: 'high', tip: 'Replace fillers with a silent 0.5s pause—examiners prefer calm pauses.' },
+        { id: 'e2', skill: 'Writing', label: 'Memorized Task 2 clichés', rate: 55, severity: 'high', tip: 'Drop "Nowadays, plays a pivotal role" and start with the concrete issue.' },
+        { id: 'e3', skill: 'Reading', label: 'Confusing False vs. Not Given', rate: 41, severity: 'med', tip: 'If the text only omits the fact without contradicting it, choose Not Given.' },
+        { id: 'e4', skill: 'Listening', label: 'Missing qualifier distractor shifts', rate: 33, severity: 'med', tip: 'Watch for "however", "actually", and "originally" right before the final answer.' }
+      ],
+      vocabBank: [
+        { phrase: 'mitigate the impact', meaning: 'make a negative effect less severe', source: 'Environment' },
+        { phrase: 'substantially lower', meaning: 'much smaller or reduced', source: 'Urban Life' },
+        { phrase: 'upfront costs', meaning: 'initial expenses paid at the start', source: 'Urban Life' }
+      ],
+      // Speaking
+      speakPart: 'part1',
+      speakMode: 'drill', // 'drill' | 'exam'
+      speakPressure: false,
+      speakAvatarState: 'idle',
+      speakMessages: [],
+      speakTurnCount: 0,
+      speakRecording: false,
+      speakTimer: 0,
+      speakLastAnalysis: null,
+      speakPart2Notes: '',
+      // Writing
+      writeTab: 'essay',      // 'essay' | 'drills'
+      writeTaskType: 'task2', // 'task1' | 'task2'
+      writeMode: 'drill',     // 'drill' | 'exam'
+      writeExamPromptIdx: 0,
+      writeDrillIdx: 0,
+      writeDrillFeedback: null,
+      essayText: "Nowadays, technology plays a pivotal role in our daily lives. Every coin has two sides, and although social media is very good for staying connected, a lot of people waste too much time scrolling. Consequently, governments and schools should teach digital habits so students can mitigate the impact of constant distractions.",
+      task1Text: "The chart shows that the number of electric cars increased rapidly from 2020 to 2024. On the other hand, petrol car sales went down a lot during this period. Consequently, electric vehicles now represent a much larger share of total purchases.",
+      essayAnalysis: null,
+      selectedHighlight: null,
+      // Reading & Listening
+      rlTab: 'reading', // 'reading' | 'listening'
+      rlMode: 'drill',  // 'drill' | 'exam'
+      readingFilterType: 'ALL', // 'ALL' | 'T/F/NG' | 'Headings'
+      readingSelectedId: null,
+      readingSelectedOption: null,
+      readingPinnedSentence: null,
+      readingSubmitted: false,
+      listenIdx: 0,
+      listenSpeed: 1.0,
+      listenAccent: 'British',
+      listenPlaying: false,
+      listenAnswer: null,
+      listenSubmitted: false,
+      listenShowTranscript: false,
+      // Exam Timer (shared active countdown)
+      examTimerSec: 0,
+      examTimerRunning: false,
+      // Custom Source Studio
+      studioInputMode: 'url', // 'url' | 'text'
+      studioUrlInput: '',
+      studioTextInput: '',
+      studioStage: 'input',   // 'input' | 'analyzing' | 'configure' | 'notebook'
+      studioAnalyzeStep: 0,
+      studioPendingSource: null,
+      studioOptions: { summary: true, reading: true, speaking: true, vocab: true, listening: true },
+      customNotebooks: [
+        {
+          id: 'nb_demo_1',
+          sourceType: 'YouTube',
+          title: 'How Singapore Cools Its Cities',
+          url: 'https://youtube.com/watch?v=demo-singapore-cooling',
+          bandLevel: '7.0 – 8.0',
+          createdAt: 'Sample Pack',
+          summary: [
+            'High-density tropical cities absorb intense heat during peak afternoon hours.',
+            'Combining shaded walkways, reflective paint, and rooftop greenery lowers street temperatures by 2–4°C.',
+            'Long-term cooling savings offset the higher upfront installation expenses.'
+          ],
+          collocations: [
+            { phrase: 'reflective coating', meaning: 'surface layer that bounces heat away' },
+            { phrase: 'heat retention', meaning: 'the tendency of materials to store warmth' },
+            { phrase: 'passive cooling', meaning: 'lowering temperature without electricity' }
+          ],
+          readingQ: {
+            sentence: 'Combining shaded walkways, reflective paint, and rooftop greenery lowers street temperatures by 2–4°C.',
+            statement: 'Reflective paint completely eliminates the need for shade trees in Singapore.',
+            answer: 'FALSE',
+            explain: 'The source explicitly states it combines shaded walkways, reflective paint, AND rooftop greenery—not one replacing the other.'
+          },
+          speakingPrompts: [
+            'Part 2: Describe a city or neighborhood that handles hot or cold weather well.',
+            'Part 3: Should governments mandate green roofs on all new apartment buildings?'
+          ],
+          shadowScript: 'By integrating shaded walkways with reflective coatings, urban planners can noticeably cut afternoon heat retention without relying solely on air conditioning.'
+        }
+      ],
+      activeNotebookId: 'nb_demo_1',
+      notebookSubTab: 'summary', // 'summary' | 'reading' | 'speaking' | 'vocab' | 'listen'
+      notebookQuizChoice: null,
+      notebookQuizDone: false
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          user: { ...DEFAULT_STATE.user, ...(parsed.user || {}) },
+          bands: { ...DEFAULT_STATE.bands, ...(parsed.bands || {}) },
+          topicProgress: { ...DEFAULT_STATE.topicProgress, ...(parsed.topicProgress || {}) }
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    let state = loadState();
+    let timerInterval = null;
+    let examInterval = null;
+    let avatarTalkTimeout = null;
+    let radarChartInstance = null;
+
+    // =========================================================================
+    // DEEP TOPIC PACK LIBRARY (6 REAL IELTS THEMES × ALL 4 SKILLS)
+    // =========================================================================
+    const TOPIC_PACKS = [
+      {
+        id: 'environment',
+        name: 'Environment',
+        icon: 'leaf',
+        color: 'emerald',
+        vocab: ['carbon footprint', 'mitigate emissions', 'renewable transition'],
+        speakP1: 'Do people in your neighborhood recycle regularly?',
+        speakP2: 'Describe an environmental project or park that improved your local area.',
+        speakP3: 'Who should bear more responsibility for climate action—governments or individuals?',
+        writeType: 'Problem–Solution',
+        writePrompt: 'Urban plastic waste has risen sharply in recent decades. What are the main causes, and what practical measures can reduce it?',
+        writeOutline: ['Intro: Direct problem + thesis (packaging convenience + weak recycling)', 'Body 1: Causes — single-use food delivery & low disposal fees', 'Body 2: Solutions — deposit-return schemes + reusable incentives']
+      },
+      {
+        id: 'technology',
+        name: 'Technology',
+        icon: 'cpu',
+        color: 'indigo',
+        vocab: ['digital literacy', 'screen fatigue', 'automated workflow'],
+        speakP1: 'Which app on your phone would be hardest to give up?',
+        speakP2: 'Describe a piece of technology that changed how you learn or work.',
+        speakP3: 'Does constant connectivity improve productivity or fragment our focus?',
+        writeType: 'Discussion',
+        writePrompt: 'Some argue AI tutors will replace human teachers, while others believe human mentorship remains irreplaceable. Discuss both views.',
+        writeOutline: ['Intro: Acknowledge both sides + clear opinion', 'Body 1: Why AI scales personalized drills & instant feedback', 'Body 2: Why empathy, motivation, and nuance require humans']
+      },
+      {
+        id: 'education',
+        name: 'Education',
+        icon: 'graduation-cap',
+        color: 'violet',
+        vocab: ['rote memorization', 'critical inquiry', 'lifelong learning'],
+        speakP1: 'Did you enjoy studying alone or in groups at school?',
+        speakP2: 'Describe a teacher who made a difficult subject interesting.',
+        speakP3: 'Should universities prioritize practical job skills over theoretical research?',
+        writeType: 'Opinion',
+        writePrompt: 'Formal exams are often criticized as poor measures of real-world ability. To what extent do you agree or disagree?',
+        writeOutline: ['Intro: Mostly agree—exams reward memory over applied skill', 'Body 1: Time pressure hides problem-solving ability', 'Body 2: Standardized checks still ensure fair baseline comparison']
+      },
+      {
+        id: 'health',
+        name: 'Health',
+        icon: 'heart-pulse',
+        color: 'rose',
+        vocab: ['sedentary lifestyle', 'preventive care', 'mental resilience'],
+        speakP1: 'What simple habit helps you stay energized during a busy week?',
+        speakP2: 'Describe a physical activity or sport you would like to try.',
+        speakP3: 'Should sugary drinks carry higher taxes to encourage healthier choices?',
+        writeType: 'Opinion',
+        writePrompt: 'Public funds are better spent on preventing illness than on treating it. To what extent do you agree?',
+        writeOutline: ['Intro: Strong agreement with nuance for emergency care', 'Body 1: Prevention (parks, nutrition) cuts long-term hospital costs', 'Body 2: Acute & genetic conditions still require advanced treatment']
+      },
+      {
+        id: 'urban',
+        name: 'Urban Life',
+        icon: 'building-2',
+        color: 'amber',
+        vocab: ['urban density', 'affordable transit', 'green corridor'],
+        speakP1: 'What is the biggest challenge commuters face in your hometown?',
+        speakP2: 'Describe a lively public square or street you enjoy visiting.',
+        speakP3: 'How might cities be redesigned if most office work stays remote?',
+        writeType: 'Discussion',
+        writePrompt: 'Some prefer living in sprawling suburbs, while others value dense city centers. Discuss both advantages.',
+        writeOutline: ['Intro: Contrast space vs. convenience', 'Body 1: Suburbs offer quieter streets & larger homes', 'Body 2: Dense centers cut commutes & boost cultural life']
+      },
+      {
+        id: 'work',
+        name: 'Work & Economy',
+        icon: 'briefcase',
+        color: 'sky',
+        vocab: ['staff turnover', 'flexible autonomy', 'career stagnation'],
+        speakP1: 'What motivates people most in a job besides salary?',
+        speakP2: 'Describe a skill you learned that helped you work more efficiently.',
+        speakP3: 'Is a four-day workweek realistic for most industries?',
+        writeType: 'Problem–Solution',
+        writePrompt: 'Many graduates struggle to land their first relevant job despite holding degrees. Why does this happen, and how can it be fixed?',
+        writeOutline: ['Intro: Skills mismatch & degree inflation', 'Body 1: Causes — outdated curricula, scarce internships', 'Body 2: Solutions — paid apprenticeships & industry partnerships']
+      }
+    ];
+
+    const READING_LIBRARY = [
+      {
+        id: 'r1', topic: 'urban', type: 'T/F/NG',
+        title: 'Urban Heat & Vertical Forests',
+        sentences: [
+          { id: 'S1', text: 'As cities expand vertically, concrete surfaces absorb solar radiation during the day and release it slowly at night.' },
+          { id: 'S2', text: 'To counteract this urban heat island effect, architects in Milan planted over 900 trees across two residential towers known as Bosco Verticale.' },
+          { id: 'S3', text: 'Independent measurements recorded indoor summer temperatures up to 3°C lower than in adjacent conventional buildings.' },
+          { id: 'S4', text: 'However, critics point out that structural reinforcement and specialized irrigation make these towers more expensive to construct initially.' },
+          { id: 'S5', text: 'Despite higher upfront costs, residents report substantially lower electricity bills for air conditioning over a five-year period.' }
+        ],
+        question: 'Statement: Residents of Bosco Verticale never need to pay for air conditioning during the summer.',
+        options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+        correctOption: 'FALSE',
+        correctEvidence: 'S5',
+        trapWord: 'never',
+        explanation: 'Sentence S5 explicitly says residents have "substantially lower electricity bills for air conditioning"—meaning they still pay for AC, just less. "Never" directly contradicts it.',
+        collocations: [{ phrase: 'upfront costs', meaning: 'initial expenses paid at the start' }, { phrase: 'counteract this effect', meaning: 'reduce or neutralize an unwanted result' }]
+      },
+      {
+        id: 'r2', topic: 'work', type: 'T/F/NG',
+        title: 'The Four-Day Workweek Trial',
+        sentences: [
+          { id: 'S1', text: 'A six-month trial across 61 companies tested reducing the working week from 40 to 32 hours without lowering employee pay.' },
+          { id: 'S2', text: 'Managers streamlined recurring status meetings and introduced quiet morning blocks to eliminate unnecessary interruptions.' },
+          { id: 'S3', text: 'Revenue stayed broadly stable compared to the previous year, while staff turnover dropped by more than half.' },
+          { id: 'S4', text: 'At the conclusion of the trial, 56 of the participating firms opted to continue the shorter schedule indefinitely.' }
+        ],
+        question: 'Statement: Every company that joined the trial permanently adopted the four-day workweek.',
+        options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+        correctOption: 'FALSE',
+        correctEvidence: 'S4',
+        trapWord: 'Every',
+        explanation: 'S1 says 61 companies joined, while S4 says 56 opted to continue—meaning 5 did not. "Every" directly contradicts the data.',
+        collocations: [{ phrase: 'staff turnover', meaning: 'rate at which employees leave a company' }, { phrase: 'streamlined meetings', meaning: 'made meetings shorter and more efficient' }]
+      },
+      {
+        id: 'r3', topic: 'environment', type: 'Headings',
+        title: 'Ocean Plastic Interceptors',
+        sentences: [
+          { id: 'S1', text: 'Roughly 80 percent of marine plastic debris enters the oceans through just a thousand heavily polluted rivers worldwide.' },
+          { id: 'S2', text: 'Rather than chasing dispersed fragments in open seas, engineers now anchor solar-powered barrier vessels near river mouths.' },
+          { id: 'S3', text: 'Conveyor belts lift floating bottles continuously into onboard dumpsters before currents carry them offshore.' },
+          { id: 'S4', text: 'Local municipalities then sort usable plastics for recycling while sending residual waste to specialized facilities.' }
+        ],
+        question: 'Which heading best summarizes the core idea of this paragraph?',
+        options: ['Why open-ocean cleanups are cheap', 'Intercepting waste before it reaches the sea', 'Banning all river shipping traffic'],
+        correctOption: 'Intercepting waste before it reaches the sea',
+        correctEvidence: 'S2',
+        trapWord: 'river mouths',
+        explanation: 'S2 highlights the core strategy: anchoring vessels at river mouths to stop debris BEFORE it disperses into the ocean.',
+        collocations: [{ phrase: 'marine debris', meaning: 'waste floating in oceans or seas' }, { phrase: 'dispersed fragments', meaning: 'broken pieces spread widely' }]
+      },
+      {
+        id: 'r4', topic: 'technology', type: 'T/F/NG',
+        title: 'AI Diagnostics in Rural Clinics',
+        sentences: [
+          { id: 'S1', text: 'Portable retinal scanners paired with lightweight machine-learning models allow nurses to screen patients without broadband access.' },
+          { id: 'S2', text: 'In early regional pilots, the tool flagged diabetic eye disease with accuracy comparable to junior specialists.' },
+          { id: 'S3', text: 'Doctors still review every flagged case remotely before prescribing formal treatment plans.' }
+        ],
+        question: 'Statement: Patients in the pilot paid less than $5 per retinal scan.',
+        options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+        correctOption: 'NOT GIVEN',
+        correctEvidence: 'S2',
+        trapWord: 'less than $5',
+        explanation: 'The passage discusses accuracy and offline access, but never mentions pricing or fees. When a fact is absent without contradiction, always pick NOT GIVEN.',
+        collocations: [{ phrase: 'comparable accuracy', meaning: 'similar level of correctness' }, { phrase: 'flagged case', meaning: 'item marked for closer review' }]
+      }
+    ];
+
+    const LISTENING_LIBRARY = [
+      {
+        id: 'l1', topic: 'education',
+        title: 'Section 2 · Community Library Tour',
+        transcript: `Welcome to the Northgate Community Library renovation tour. Originally, the quiet study wing was supposed to open in March, but due to delayed shelving deliveries, the opening has been pushed back to the fourteenth of April. On the bright side, the media lab on the second floor is already open daily from 8:30 AM to 7:00 PM.`,
+        keySentence: 'Originally, the quiet study wing was supposed to open in March, but due to delayed shelving deliveries, the opening has been pushed back to the fourteenth of April.',
+        question: 'When will the quiet study wing open to visitors?',
+        options: ['March 14', 'April 14', 'Already open daily at 8:30 AM'],
+        correctIndex: 1,
+        trapExplanation: 'Classic IELTS distractor: "March" is introduced first ("Originally...") to catch impatient listeners, then corrected to April 14.'
+      },
+      {
+        id: 'l2', topic: 'environment',
+        title: 'Section 3 · River Study Field Trip',
+        transcript: `Hi Sam, before we head out for water sampling tomorrow, note a quick schedule change. We were going to meet at the west campus gate at 7:15, actually make that the botanical garden entrance at 7:45 so the van can park easily. Don't forget waterproof boots—the riverbank is muddy after last night's rain.`,
+        keySentence: 'We were going to meet at the west campus gate at 7:15, actually make that the botanical garden entrance at 7:45 so the van can park easily.',
+        question: 'Where and when should students meet tomorrow?',
+        options: ['West campus gate at 7:15', 'Botanical garden entrance at 7:45', 'Main library at 7:45'],
+        correctIndex: 1,
+        trapExplanation: 'Self-correction trap! Watch for pivot phrases like "actually make that..." which overwrite the first time and location.'
+      }
+    ];
+
+    const WRITING_DRILLS = [
+      {
+        title: 'Paraphrase Without "Increase"',
+        prompt: 'Task 1 Graph: "The number of electric cars increased rapidly between 2020 and 2025." Which option earns higher Lexical Resource?',
+        options: [
+          { text: 'The number of electric cars increased very quickly from 2020 to 2025.', correct: false, explain: 'Still repeats "increased" and uses informal "very quickly."' },
+          { text: 'Electric vehicle adoption surged sharply between 2020 and 2025.', correct: true, explain: 'Band 7.5+: Strong collocation ("adoption surged sharply") and zero repetition.' },
+          { text: 'Electric cars went up a lot during this period of time.', correct: false, explain: '"Went up a lot" is spoken/informal; "period of time" is wordy.' }
+        ]
+      },
+      {
+        title: 'Kill the Memorized Cliché',
+        prompt: 'Which opening sentence for a Task 2 essay on remote work avoids sounding like a memorized template?',
+        options: [
+          { text: 'Nowadays, in this era of globalization, technology plays a pivotal role in remote work.', correct: false, explain: 'Examiners flag "era of globalization" and "pivotal role" as memorized filler.' },
+          { text: 'While working from home grants employees greater autonomy, it can erode team cohesion.', correct: true, explain: 'Band 7.5+: Direct, balanced, concrete thesis with zero template fluff.' },
+          { text: 'Every coin has two sides when it comes to working from home in modern society.', correct: false, explain: '"Every coin has two sides" is an overused idiom penalized for tone.' }
+        ]
+      },
+      {
+        title: 'Combine Into a Complex Sentence',
+        prompt: 'Merge: "Public transit is underfunded. More commuters rely on private cars."',
+        options: [
+          { text: 'Public transit is underfunded, so more commuters rely on private cars.', correct: false, explain: 'Compound sentence with basic "so"—fine for Band 6, not complex enough for 7+.' },
+          { text: 'Because public transit remains underfunded, a growing share of commuters rely on private cars.', correct: true, explain: 'Band 7.5+: Subordinating clause ("Because...") + precise phrasing ("a growing share").' },
+          { text: 'Public transit is underfunded and more commuters rely on private cars too.', correct: false, explain: 'Simple coordination with redundant "too."' }
+        ]
+      }
+    ];
+
+    const COMMUTE_CARDS = [
+      { tag: 'Reading Trap', q: 'Passage: "Most participants preferred morning sessions." Statement: "All participants preferred morning sessions."', a: 'FALSE — "Most" directly contradicts "All." Watch absolute qualifiers!' },
+      { tag: 'Vocabulary Upgrade', q: 'Stop saying "very important" in Speaking Part 3. What are 3 natural Band 7.5+ swaps?', a: 'crucial · indispensable · high-stakes' },
+      { tag: 'Writing Anti-Cliché', q: 'Why do examiners ignore "In this era of globalization"?', a: 'It is memorized filler that says nothing specific about the prompt. Start directly with the real topic.' },
+      { tag: 'Listening Distractor', q: 'When a speaker says "I was going to book Tuesday, actually make it Thursday," what is the trap?', a: 'Self-correction! Always hold your pencil until the speaker finishes the clause.' },
+      { tag: 'Speaking Fluency', q: 'What is better than saying "um" or "actually" while thinking?', a: 'A silent 0.5-second pause. It signals confidence instead of hesitation.' }
+    ];
+
+    const BAND_DESCRIPTORS = [
+      { name: 'Task Response / Fluency', b6: 'Addresses prompt; some hesitation or repetition.', b7: 'Clear position; speaks at length with rare pauses.', b8: 'Fully developed, natural flow, effortless coherence.' },
+      { name: 'Lexical Resource', b6: 'Adequate vocab; repeats words like "good / very".', b7: 'Flexible collocations; mostly natural idioms.', b8: 'Wide, precise vocabulary with rare minor slips.' },
+      { name: 'Grammar Range', b6: 'Mix of simple & complex; frequent small errors.', b7: 'Variety of complex structures; error-free majority.', b8: 'Wide range of structures used flexibly & accurately.' },
+      { name: 'Pronunciation', b6: 'Generally clear; occasional flat tone or dropped endings.', b7: 'Good stress & intonation; easy to follow.', b8: 'Expressive, subtle rhythm throughout.' }
+    ];
+
+    // Simulated URL templates for Custom Source Studio
+    const STUDIO_PRESETS = [
+      {
+        label: 'YouTube · TED-Ed',
+        url: 'https://youtube.com/watch?v=ted-sleep-memory',
+        sourceType: 'YouTube',
+        title: 'Why Sleep Rebuilds Memory',
+        bandLevel: '7.0 – 8.0',
+        rawText: 'Consistent deep sleep allows the brain to transfer fragile short-term notes into durable long-term memory. Research shows students who pull all-nighters retain significantly less vocabulary than those who rest for seven hours. Even a twenty-minute afternoon nap can restore alertness without disrupting nighttime circadian rhythm.'
+      },
+      {
+        label: 'Google Doc · Class Notes',
+        url: 'https://docs.google.com/document/d/demo-urban-transit',
+        sourceType: 'Google Doc',
+        title: 'Essay Notes: Electric Transit',
+        bandLevel: '6.5 – 7.5',
+        rawText: 'Municipalities that invest in dedicated bus lanes cut average commute times dramatically. When public transport becomes punctual and affordable, commuters voluntarily leave private cars at home. Consequently, city centers experience cleaner air and lower noise pollution during peak hours.'
+      },
+      {
+        label: 'Article · BBC Science',
+        url: 'https://bbc.com/news/science-vertical-farms',
+        sourceType: 'Web Article',
+        title: 'Indoor Farming in Megacities',
+        bandLevel: '7.5 – 8.5',
+        rawText: 'Hydroponic vertical farms grow leafy greens indoors using LED lighting and 90 percent less water than traditional fields. However, steep electricity bills currently limit commercial profits to high-value herbs and salads. Engineers predict cheaper renewable power will eventually make staple crops viable indoors.'
+      }
+    ];
+
+    // =========================================================================
+    // CUSTOM SVG ILLUSTRATIONS
+    // =========================================================================
+    function svgHeroIllustration() {
+      return `
+        <svg viewBox="0 0 280 140" class="w-full max-w-[260px] mx-auto teacher-float" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="8" y="8" width="264" height="124" rx="22" fill="#312E81" fill-opacity="0.6" stroke="#6366F1" stroke-opacity="0.35"/>
+          <path d="M30 100 C60 95, 75 78, 104 68 C128 58, 140 44, 162 36" stroke="#34D399" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="30" cy="100" r="4.5" fill="#818CF8"/>
+          <circle cx="104" cy="68" r="4.5" fill="#38BDF8"/>
+          <circle cx="162" cy="36" r="6" fill="#34D399" stroke="#ECFDF5" stroke-width="2"/>
+          <rect x="122" y="16" width="60" height="20" rx="10" fill="#10B981"/>
+          <text x="152" y="29.5" text-anchor="middle" fill="#052E16" font-family="Inter, sans-serif" font-size="9.5" font-weight="800">Band 7.5+</text>
+          <circle cx="218" cy="70" r="32" fill="#4F46E5" fill-opacity="0.28" stroke="#818CF8" stroke-opacity="0.45"/>
+          <circle cx="218" cy="63" r="16" fill="#FDE68A"/>
+          <path d="M202 62 C203 48, 233 48, 234 62 C229 55, 207 55, 202 62Z" fill="#1E293B"/>
+          <circle cx="212" cy="63" r="2" fill="#0F172A"/>
+          <circle cx="224" cy="63" r="2" fill="#0F172A"/>
+          <path d="M213 70 Q218 74 223 70" stroke="#B45309" stroke-width="2" stroke-linecap="round"/>
+          <path d="M198 99 C201 84, 235 84, 238 99" fill="#6366F1"/>
+          <text x="32" y="119" fill="#CBD5E1" font-family="Inter, sans-serif" font-size="8.5" font-weight="600">6.0</text>
+          <text x="96" y="119" fill="#CBD5E1" font-family="Inter, sans-serif" font-size="8.5" font-weight="600">6.5</text>
+          <text x="152" y="119" fill="#6EE7B7" font-family="Inter, sans-serif" font-size="8.5" font-weight="700">7.5</text>
+        </svg>`;
+    }
+
+    function svgTeacherAvatar(avatarState = 'idle') {
+      const stateClass = avatarState === 'speaking' ? 'avatar-speaking' : avatarState === 'listening' ? 'avatar-listening' : 'avatar-idle';
+      const badgeColor = avatarState === 'speaking' ? 'bg-indigo-600 text-white' : avatarState === 'listening' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600';
+      const statusText = avatarState === 'speaking' ? 'Examiner speaking…' : avatarState === 'listening' ? 'Listening…' : 'Ready';
+      return `
+        <div class="flex flex-col items-center shrink-0">
+          <div class="relative w-24 h-24 sm:w-28 sm:h-28 ${stateClass}">
+            <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AI IELTS Examiner Avatar">
+              <circle class="teacher-ring" cx="60" cy="60" r="48" fill="none" stroke="#6366F1" stroke-width="2.5"/>
+              <circle class="teacher-ring-2" cx="60" cy="60" r="48" fill="none" stroke="#818CF8" stroke-width="1.5"/>
+              <circle cx="60" cy="60" r="44" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="2"/>
+              <path d="M26 100 C30 82, 90 82, 94 100 A44 44 0 0 1 26 100Z" fill="#312E81"/>
+              <path d="M48 84 L60 98 L72 84 Z" fill="#FFFFFF"/>
+              <path d="M58 88 L62 88 L61 102 L59 102 Z" fill="#4F46E5"/>
+              <rect x="53" y="75" width="14" height="12" rx="5" fill="#F3C69F"/>
+              <g class="teacher-head-group">
+                <path d="M34 55 C34 31, 86 31, 86 55" fill="none" stroke="#1E293B" stroke-width="4" stroke-linecap="round"/>
+                <rect x="38" y="34" width="44" height="47" rx="22" fill="#FAD2B3"/>
+                <circle cx="38" cy="57" r="4.5" fill="#F3C69F"/>
+                <circle cx="82" cy="57" r="4.5" fill="#F3C69F"/>
+                <path d="M37 52 C35 30, 85 26, 84 52 C79 39, 64 40, 56 36 C49 41, 41 44, 37 52Z" fill="#1E293B"/>
+                <rect x="31" y="50" width="9" height="15" rx="4" fill="#334155"/>
+                <rect x="80" y="50" width="9" height="15" rx="4" fill="#334155"/>
+                <path d="M84 62 Q82 74 68 74" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+                <circle class="teacher-mic-dot" cx="67" cy="74" r="3" fill="#4F46E5"/>
+                <path d="M47 47 Q51 45 55 47" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+                <path d="M65 47 Q69 45 73 47" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+                <rect x="44" y="49" width="13" height="9" rx="3" fill="#FFFFFF" fill-opacity="0.3" stroke="#334155" stroke-width="1.6"/>
+                <rect x="63" y="49" width="13" height="9" rx="3" fill="#FFFFFF" fill-opacity="0.3" stroke="#334155" stroke-width="1.6"/>
+                <line x1="57" y1="53" x2="63" y2="53" stroke="#334155" stroke-width="1.6"/>
+                <g class="teacher-eyes-group">
+                  <circle cx="50.5" cy="53.5" r="2.1" fill="#0F172A"/>
+                  <circle cx="69.5" cy="53.5" r="2.1" fill="#0F172A"/>
+                </g>
+                <circle cx="46" cy="63" r="3" fill="#F43F5E" fill-opacity="0.16"/>
+                <circle cx="74" cy="63" r="3" fill="#F43F5E" fill-opacity="0.16"/>
+                <path d="M60 57 L58.5 63 L61.5 63" fill="none" stroke="#D99B72" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path class="teacher-mouth-idle" d="M53 69 Q60 74.5 67 69" fill="none" stroke="#9A3412" stroke-width="2.2" stroke-linecap="round"/>
+                <ellipse class="teacher-mouth-talk" cx="60" cy="70.5" rx="6.5" ry="5" fill="#7C2D12"/>
+              </g>
+            </svg>
+          </div>
+          <span class="mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold transition ${badgeColor}">${statusText}</span>
+        </div>`;
+    }
+
+    function svgTask1Chart() {
+      return `
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-700 mb-2">New Car Sales Share (%), 2020–2024</div>
+          <svg viewBox="0 0 280 116" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+            <line x1="28" y1="92" x2="268" y2="92" stroke="#CBD5E1" stroke-width="1"/>
+            <line x1="28" y1="58" x2="268" y2="58" stroke="#E2E8F0" stroke-dasharray="3 3" stroke-width="1"/>
+            <line x1="28" y1="24" x2="268" y2="24" stroke="#E2E8F0" stroke-dasharray="3 3" stroke-width="1"/>
+            <text x="22" y="95" text-anchor="end" fill="#64748B" font-size="8" font-family="Inter">0%</text>
+            <text x="22" y="61" text-anchor="end" fill="#64748B" font-size="8" font-family="Inter">40%</text>
+            <text x="22" y="27" text-anchor="end" fill="#64748B" font-size="8" font-family="Inter">80%</text>
+            <rect x="48" y="82" width="18" height="10" rx="3" fill="#4F46E5"/><rect x="68" y="32" width="18" height="60" rx="3" fill="#94A3B8"/><text x="67" y="106" text-anchor="middle" fill="#475569" font-size="9" font-weight="600">2020</text>
+            <rect x="122" y="65" width="18" height="27" rx="3" fill="#4F46E5"/><rect x="142" y="45" width="18" height="47" rx="3" fill="#94A3B8"/><text x="141" y="106" text-anchor="middle" fill="#475569" font-size="9" font-weight="600">2022</text>
+            <rect x="196" y="41" width="18" height="51" rx="3" fill="#4F46E5"/><rect x="216" y="66" width="18" height="26" rx="3" fill="#94A3B8"/><text x="215" y="106" text-anchor="middle" fill="#475569" font-size="9" font-weight="600">2024</text>
+            <rect x="86" y="5" width="8" height="8" rx="2" fill="#4F46E5"/><text x="98" y="12" fill="#334155" font-size="8.5" font-weight="600">Electric (EV)</text>
+            <rect x="164" y="5" width="8" height="8" rx="2" fill="#94A3B8"/><text x="176" y="12" fill="#334155" font-size="8.5" font-weight="600">Petrol</text>
+          </svg>
+        </div>`;
+    }
+
+    function svgReadinessRing(pct) {
+      const r = 24, c = 2 * Math.PI * r, offset = c - (Math.min(100, Math.max(0, pct)) / 100) * c;
+      return `
+        <div class="relative w-16 h-16 flex items-center justify-center shrink-0">
+          <svg viewBox="0 0 60 60" class="w-full h-full -rotate-90">
+            <circle cx="30" cy="30" r="${r}" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="5.5"/>
+            <circle cx="30" cy="30" r="${r}" fill="none" stroke="#34D399" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"/>
+          </svg>
+          <span class="absolute text-xs font-extrabold text-white">${pct}%</span>
+        </div>`;
+    }
+
+    // =========================================================================
+    // ENGINES: SPEECH, ESSAY, BAND ROUNDING & CUSTOM SOURCE GENERATOR
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function officialRoundBand(avg) {
+      const floor = Math.floor(avg), frac = avg - floor;
+      if (frac >= 0.75) return floor + 1;
+      if (frac >= 0.25) return floor + 0.5;
+      return floor;
+    }
+
+    function averageBand() {
+      const { speaking, writing, reading, listening } = state.bands;
+      return officialRoundBand((speaking + writing + reading + listening) / 4).toFixed(1);
+    }
+
+    function readinessPct() {
+      return Math.min(98, Math.max(32, Math.round((parseFloat(averageBand()) / (state.user.targetBand || 7.5)) * 100)));
+    }
+
+    function bumpTopicProgress(topicId, delta = 10) {
+      if (!topicId) return;
+      state.topicProgress[topicId] = Math.min(100, (state.topicProgress[topicId] || 0) + delta);
+    }
+
+    function activeTopicPack() {
+      return TOPIC_PACKS.find(t => t.id === state.activeTopic) || TOPIC_PACKS[0];
+    }
+
+    function analyzeSpeech(text) {
+      const clean = text.toLowerCase();
+      const words = clean.match(/[a-z']+/g) || [];
+      const wordCount = words.length || 1;
+      let fillerCount = 0;
+      ['um','uh','like','actually','basically','you know'].forEach(f => {
+        const m = clean.match(new RegExp(`\\b${f}\\b`, 'g'));
+        if (m) fillerCount += m.length;
+      });
+      const stopWords = new Set(['the','a','an','and','or','to','of','in','is','it','for','on','that','with','as','are','i','my','me','there','be','can','this','from','by']);
+      const freq = {};
+      words.forEach(w => { if (!stopWords.has(w) && w.length > 2) freq[w] = (freq[w] || 0) + 1; });
+      const repeated = Object.entries(freq).filter(([,c]) => c >= 2).sort((a,b) => b[1]-a[1]);
+      const weakFound = words.filter(w => ['very','good','bad','nice','thing','stuff','lot'].includes(w));
+      const score = Math.max(5.0, Math.min(8.5, 7.5 - fillerCount * 0.35 - Math.max(0, weakFound.length - 1) * 0.25 + (wordCount >= 28 ? 0.2 : -0.3)));
+      const rounded = Math.round(score * 2) / 2;
+      const upgraded = rounded >= 7.5
+        ? text + ' In fact, combining that concrete example with clear reasoning makes your answer sound genuinely authentic.'
+        : text.replace(/\b(um|uh|like|actually|basically),?\s*/gi,'').replace(/\bvery good\b/gi,'memorable and welcoming').replace(/\bvery quiet\b/gi,'remarkably peaceful').replace(/\bvery important\b/gi,'genuinely essential').replace(/\ba lot of\b/gi,'considerable').replace(/\bnice place\b/gi,'inviting hideaway').replace(/\bgood\b/gi,'rewarding').trim().replace(/^./,c => c.toUpperCase());
+      return {
+        band: rounded, wordCount, fillerCount, pauses: fillerCount >= 2 ? 3 : 1,
+        wpm: Math.min(165, Math.max(105, Math.round(115 + wordCount * 0.8))),
+        repeated: repeated.slice(0, 3),
+        criteria: {
+          fluency: Math.max(5.0, Math.min(8.5, Math.round((rounded + (fillerCount === 0 ? 0.5 : -0.5)) * 2) / 2)),
+          lexical: Math.max(5.0, Math.min(8.5, Math.round((rounded + (weakFound.length === 0 ? 0.5 : -0.5)) * 2) / 2)),
+          grammar: rounded,
+          pron: Math.max(5.5, Math.min(8.5, Math.round((rounded + 0.2) * 2) / 2))
+        },
+        pronTip: fillerCount >= 2 ? 'Watch dropped "-ed" endings and pause silently instead of saying "actually."' : 'Natural cadence! Add slight rising-falling stress on contrast words.',
+        upgraded
+      };
+    }
+
+    const ESSAY_RULES = [
+      { pattern: /\bnowadays\b/gi, type: 'cliche', label: 'Template opener', note: 'Overused in thousands of essays. Start directly with the real subject.', swap: 'Today,' },
+      { pattern: /\bplays a pivotal role\b/gi, type: 'cliche', label: 'Memorized cliché', note: 'Examiners instantly recognize memorized filler. Use a direct verb.', swap: 'shapes' },
+      { pattern: /\bevery coin has two sides\b/gi, type: 'cliche', label: 'Overused idiom', note: 'Too formulaic for Task 2. State the real trade-off directly.', swap: 'while there are clear trade-offs,' },
+      { pattern: /\bincreased rapidly\b/gi, type: 'weak', label: 'Basic Task 1 verb', note: 'Upgrade to a sharper trend verb for Band 7.5+.', swap: 'surged sharply' },
+      { pattern: /\bwent down a lot\b/gi, type: 'weak', label: 'Informal phrase', note: 'Too conversational for academic Task 1.', swap: 'declined substantially' },
+      { pattern: /\bvery good\b/gi, type: 'weak', label: 'Weak modifier', note: 'Caps Lexical Resource near Band 6.', swap: 'highly effective' },
+      { pattern: /\ba lot of\b/gi, type: 'weak', label: 'Informal quantifier', note: 'Replace with "numerous" or "many".', swap: 'numerous' },
+      { pattern: /\bconsequently\b/gi, type: 'strong', label: 'Strong cohesion', note: 'Natural academic linker connecting cause to result (Band 7+).' },
+      { pattern: /\bmitigate the impact\b/gi, type: 'strong', label: 'Band 8 collocation', note: 'Precise, natural verb + noun collocation.' }
+    ];
+
+    function runEssayAnalysis(text) {
+      let cliches = 0, weak = 0, strong = 0;
+      ESSAY_RULES.forEach(r => {
+        const m = text.match(r.pattern);
+        if (m) { if (r.type === 'cliche') cliches += m.length; if (r.type === 'weak') weak += m.length; if (r.type === 'strong') strong += m.length; }
+      });
+      const words = (text.match(/[a-z']+/gi) || []).length;
+      const band = Math.max(5.0, Math.min(8.5, Math.round((6.5 + strong * 0.35 - cliches * 0.3 - weak * 0.25 + (words >= 40 ? 0.2 : 0)) * 2) / 2));
+      return { band, words, cliches, weak, strong };
+    }
+
+    function highlightEssayHtml(text) {
+      let safe = escapeHtml(text);
+      ESSAY_RULES.forEach((rule, idx) => {
+        const cls = rule.type === 'cliche' ? 'hl-cliche' : rule.type === 'strong' ? 'hl-strong' : 'hl-weak';
+        safe = safe.replace(rule.pattern, m => `<span class="${cls}" data-hl-idx="${idx}">${m}</span>`);
+      });
+      return safe;
+    }
+
+    // Real client-side Notebook builder from pasted URL (simulated fetch) OR raw user text
+    function buildNotebookFromRaw(title, sourceType, url, rawText, bandLevel = '7.0 – 8.0') {
+      const sents = rawText.split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(s => s.length > 20);
+      const summary = sents.slice(0, 3);
+      const words = (rawText.match(/\b[a-zA-Z]{7,}\b/g) || []);
+      const uniqueLong = [...new Set(words.map(w => w.toLowerCase()))].slice(0, 4);
+      const collocations = uniqueLong.length > 0
+        ? uniqueLong.map(w => ({ phrase: w, meaning: `Key academic term extracted from "${title}"` }))
+        : [{ phrase: 'core argument', meaning: 'the main claim supported by evidence' }];
+      const keySent = sents[0] || rawText.slice(0, 140);
+      const focusWord = uniqueLong[0] || 'concept';
+      return {
+        id: 'nb_' + Date.now(),
+        sourceType, title, url: url || 'Pasted Notes', bandLevel,
+        createdAt: 'Just now',
+        summary: summary.length ? summary : [rawText.slice(0, 180)],
+        collocations,
+        readingQ: {
+          sentence: keySent,
+          statement: `The source argues that "${focusWord}" plays zero role in this topic.`,
+          answer: 'FALSE',
+          explain: `Directly contradicted by the source sentence: "${keySent}"`
+        },
+        speakingPrompts: [
+          `Part 2: Explain the main idea of "${title}" to a friend in 90 seconds.`,
+          `Part 3: How does ${focusWord} affect everyday life in ${state.user.hometown}?`
+        ],
+        shadowScript: keySent
+      };
+    }
+
+    // =========================================================================
+    // TOAST, AUDIO, TIMERS & MODALS
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg, icon = 'sparkles') {
+      const el = document.getElementById('toast');
+      el.innerHTML = `<i data-lucide="${icon}" class="w-3.5 h-3.5 text-indigo-300"></i><span>${escapeHtml(msg)}</span>`;
+      el.classList.remove('hidden');
+      lucide.createIcons();
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function celebrate() {
+      if (typeof confetti === 'function') confetti({ particleCount: 70, spread: 65, origin: { y: 0.65 } });
+    }
+
+    function completeTask(tab) {
+      const t = state.dailyTasks.find(x => x.tab === tab && !x.done);
+      if (t) { t.done = true; state.xp += t.xp; showToast(`+${t.xp} XP · Daily task completed!`, 'check-circle-2'); saveState(); }
+    }
+
+    function stopSpeech() {
+      try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+      clearTimeout(avatarTalkTimeout);
+      state.listenPlaying = false;
+      state.speakAvatarState = 'idle';
+    }
+
+    function playTeacherVoice(text) {
+      stopSpeech();
+      state.speakAvatarState = 'speaking';
+      render();
+      if ('speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.98;
+        const gb = window.speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith('en-GB'));
+        if (gb) u.voice = gb;
+        u.onend = () => { state.speakAvatarState = 'idle'; render(); };
+        u.onerror = () => { state.speakAvatarState = 'idle'; render(); };
+        window.speechSynthesis.speak(u);
+        avatarTalkTimeout = setTimeout(() => { if (state.speakAvatarState === 'speaking') { state.speakAvatarState = 'idle'; render(); } }, Math.min(9000, Math.max(2500, text.length * 65)));
+      } else {
+        avatarTalkTimeout = setTimeout(() => { state.speakAvatarState = 'idle'; render(); }, 3000);
+      }
+    }
+
+    function formatSec(sec) {
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function toggleExamTimer(defaultSec) {
+      if (state.examTimerRunning) {
+        clearInterval(examInterval);
+        state.examTimerRunning = false;
+        render();
+        return;
+      }
+      if (state.examTimerSec <= 0) state.examTimerSec = defaultSec;
+      state.examTimerRunning = true;
+      clearInterval(examInterval);
+      examInterval = setInterval(() => {
+        if (state.examTimerSec <= 0) {
+          clearInterval(examInterval);
+          state.examTimerRunning = false;
+          showToast('Time is up! Submit your response.', 'alarm-clock');
+          render();
+          return;
+        }
+        state.examTimerSec--;
+        const el = document.getElementById('exam-timer-val');
+        if (el) {
+          el.textContent = formatSec(state.examTimerSec);
+          if (state.examTimerSec < 60) el.classList.add('text-rose-600');
+        }
+      }, 1000);
+      render();
+    }
+
+    function openCheckoutModal(selectedPlan = 'quarterly') {
+      state.plan = selectedPlan;
+      const prices = {
+        quarterly: { name: '3-Month Band Sprint', price: '$29.97', sub: '$9.99 / mo · Billed once · Best value' },
+        monthly: { name: 'Monthly Flex Pro', price: '$19.99', sub: '$19.99 / mo · Cancel anytime' },
+        trial: { name: '7-Day Free Trial', price: '$0.00', sub: 'Then $14.99 / mo · Simulated charge' }
+      };
+      const p = prices[selectedPlan] || prices.quarterly;
+      const mr = document.getElementById('modal-root');
+      mr.classList.remove('hidden');
+      mr.innerHTML = `
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl animate-in">
+            <div class="flex items-center justify-between mb-4">
+              <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">Demo Checkout · No Real Charge</span>
+              <button id="close-modal-btn" class="p-1.5 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">Unlock BandLift Pro</h3>
+            <p class="text-sm text-slate-500 mt-1">Unlimited Custom Source Notebooks, all 6 Topic Packs, Part 2/3 AI Teacher, and Timed Exam Mode.</p>
+            <div class="mt-4 p-3.5 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-between">
+              <div><div class="text-sm font-bold text-indigo-950">${p.name}</div><div class="text-xs text-indigo-700">${p.sub}</div></div>
+              <div class="text-lg font-extrabold text-indigo-600">${p.price}</div>
+            </div>
+            <div class="mt-4 flex gap-2">
+              <button type="button" class="pay-method flex-1 py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 text-xs font-semibold text-indigo-700">Card •••• 4242</button>
+              <button type="button" class="pay-method flex-1 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Apple / GPay</button>
+              <button type="button" class="pay-method flex-1 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Wallet</button>
+            </div>
+            <button id="confirm-pay-btn" class="mt-5 w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2">
+              <i data-lucide="lock-open" class="w-4 h-4"></i> Complete Simulated Purchase
+            </button>
+          </div>
+        </div>`;
+      lucide.createIcons();
+      document.getElementById('close-modal-btn').onclick = () => mr.classList.add('hidden');
+      mr.querySelectorAll('.pay-method').forEach(btn => {
+        btn.onclick = () => {
+          mr.querySelectorAll('.pay-method').forEach(b => b.className = 'pay-method flex-1 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600');
+          btn.className = 'pay-method flex-1 py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 text-xs font-semibold text-indigo-700';
+        };
+      });
+      document.getElementById('confirm-pay-btn').onclick = (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span> Processing…`;
+        setTimeout(() => {
+          state.isPremium = true; state.view = 'app'; state.xp += 100; saveState(); celebrate();
+          mr.innerHTML = `
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+              <div class="bg-white w-full max-w-sm rounded-3xl p-6 text-center shadow-2xl animate-in">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4"><i data-lucide="crown" class="w-7 h-7"></i></div>
+                <h3 class="text-xl font-extrabold text-slate-900">Pro Unlocked!</h3>
+                <p class="text-sm text-slate-500 mt-1.5">All 6 Topic Packs, Custom Source Studio, and Part 2/3 AI Teacher are now live.</p>
+                <button id="enter-pro-btn" class="mt-5 w-full py-3 rounded-2xl bg-slate-900 text-white font-bold text-sm">Enter BandLift Pro</button>
+              </div>
+            </div>`;
+          lucide.createIcons();
+          document.getElementById('enter-pro-btn').onclick = () => { mr.classList.add('hidden'); render(); };
+        }, 1000);
+      };
+    }
+
+    let commuteIdx = 0, commuteFlipped = false;
+    function openCommuteModal() { commuteIdx = 0; commuteFlipped = false; renderCommuteModal(); }
+    function renderCommuteModal() {
+      const card = COMMUTE_CARDS[commuteIdx];
+      const mr = document.getElementById('modal-root');
+      mr.classList.remove('hidden');
+      mr.innerHTML = `
+        <div class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="w-full max-w-md bg-white rounded-3xl p-5 shadow-2xl animate-in">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2"><span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-bold">Commute Mode</span><span class="text-xs font-medium text-slate-400">${commuteIdx + 1}/${COMMUTE_CARDS.length}</span></div>
+              <button id="close-commute" class="p-1.5 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="commute-card" class="min-h-[200px] rounded-2xl p-5 cursor-pointer transition flex flex-col justify-between ${commuteFlipped ? 'bg-emerald-50 border-2 border-emerald-200' : 'bg-gradient-to-br from-indigo-600 to-violet-600 text-white'}">
+              <div class="text-[11px] font-bold uppercase ${commuteFlipped ? 'text-emerald-700' : 'text-indigo-200'}">${commuteFlipped ? 'Examiner Takeaway' : card.tag}</div>
+              <p class="text-base font-semibold leading-snug my-4 ${commuteFlipped ? 'text-slate-900' : 'text-white'}">${commuteFlipped ? card.a : card.q}</p>
+              <div class="text-xs font-medium flex items-center gap-1.5 ${commuteFlipped ? 'text-emerald-700' : 'text-indigo-100'}"><i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Tap to flip</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 mt-4">
+              <button id="commute-prev" class="py-2.5 rounded-xl border border-slate-200 text-sm font-semibold">Previous</button>
+              <button id="commute-next" class="py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold">${commuteIdx === COMMUTE_CARDS.length - 1 ? 'Finish (+15 XP)' : 'Next →'}</button>
+            </div>
+          </div>
+        </div>`;
+      lucide.createIcons();
+      document.getElementById('close-commute').onclick = () => mr.classList.add('hidden');
+      document.getElementById('commute-card').onclick = () => { commuteFlipped = !commuteFlipped; renderCommuteModal(); };
+      document.getElementById('commute-prev').onclick = () => { commuteIdx = (commuteIdx - 1 + COMMUTE_CARDS.length) % COMMUTE_CARDS.length; commuteFlipped = false; renderCommuteModal(); };
+      document.getElementById('commute-next').onclick = () => {
+        if (commuteIdx === COMMUTE_CARDS.length - 1) { state.xp += 15; saveState(); mr.classList.add('hidden'); showToast('+15 XP · Commute deck done!'); render(); }
+        else { commuteIdx++; commuteFlipped = false; renderCommuteModal(); }
+      };
+    }
+
+    function openBandCalcModal() {
+      const vals = { ...state.bands };
+      const mr = document.getElementById('modal-root');
+      mr.classList.remove('hidden');
+      const paint = () => {
+        const rawAvg = (vals.listening + vals.reading + vals.writing + vals.speaking) / 4;
+        mr.innerHTML = `
+          <div class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl animate-in">
+              <div class="flex items-center justify-between mb-3"><span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold uppercase">Official Rounding Calculator</span><button id="close-calc" class="p-1.5 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+              <div class="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between mb-4">
+                <div><div class="text-[11px] text-indigo-200 font-semibold">Raw Mean: ${rawAvg.toFixed(2)}</div><div class="text-xs text-slate-300 mt-0.5">.25 → .5 · .75 → next band</div></div>
+                <div class="text-4xl font-extrabold text-emerald-400">${officialRoundBand(rawAvg).toFixed(1)}</div>
+              </div>
+              <div class="space-y-3">${['listening','reading','writing','speaking'].map(k => `<div><div class="flex justify-between text-xs font-bold text-slate-700 capitalize mb-1"><span>${k}</span><span class="text-indigo-600">${vals[k].toFixed(1)}</span></div><input type="range" min="4" max="9" step="0.5" value="${vals[k]}" data-ck="${k}" class="calc-slider w-full accent-indigo-600"/></div>`).join('')}</div>
+              <button id="save-calc-btn" class="mt-5 w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm">Apply to My Dashboard</button>
+            </div>
+          </div>`;
+        lucide.createIcons();
+        document.getElementById('close-calc').onclick = () => mr.classList.add('hidden');
+        mr.querySelectorAll('.calc-slider').forEach(sl => sl.oninput = e => { vals[e.target.dataset.ck] = parseFloat(e.target.value); paint(); });
+        document.getElementById('save-calc-btn').onclick = () => { state.bands = { ...vals }; saveState(); mr.classList.add('hidden'); showToast('Dashboard bands updated!'); render(); };
+      };
+      paint();
+    }
+
+    function openDescriptorsModal() {
+      const mr = document.getElementById('modal-root');
+      mr.classList.remove('hidden');
+      mr.innerHTML = `
+        <div class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[85vh] overflow-y-auto animate-in">
+            <div class="flex items-center justify-between mb-3"><h3 class="text-base font-extrabold text-slate-900">Examiner Band Descriptors</h3><button id="close-desc" class="p-1.5 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+            <div class="space-y-2.5">${BAND_DESCRIPTORS.map(d => `<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200"><div class="text-xs font-extrabold text-indigo-700 mb-1.5">${d.name}</div><div class="space-y-1 text-[11px]"><div><span class="font-bold text-amber-700">6.0:</span> ${d.b6}</div><div><span class="font-bold text-indigo-700">7.0:</span> ${d.b7}</div><div><span class="font-bold text-emerald-700">8.0:</span> ${d.b8}</div></div></div>`).join('')}</div>
+          </div>
+        </div>`;
+      lucide.createIcons();
+      document.getElementById('close-desc').onclick = () => mr.classList.add('hidden');
+    }
+
+    function openVocabQuizModal() {
+      const bank = state.vocabBank; if (!bank.length) return;
+      let qIdx = 0, revealed = false;
+      const mr = document.getElementById('modal-root'); mr.classList.remove('hidden');
+      const paint = () => {
+        const v = bank[qIdx];
+        mr.innerHTML = `
+          <div class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl animate-in">
+              <div class="flex justify-between items-center mb-3"><span class="text-xs font-bold text-indigo-600 uppercase">Collocation Recall (${qIdx + 1}/${bank.length})</span><button id="close-vq" class="p-1.5 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+              <div class="p-5 rounded-2xl bg-indigo-50 border border-indigo-100 text-center min-h-[130px] flex flex-col justify-center"><div class="text-lg font-extrabold text-indigo-950">"${escapeHtml(v.phrase)}"</div>${revealed ? `<div class="text-sm text-emerald-700 font-semibold mt-3">${escapeHtml(v.meaning)}</div>` : `<div class="text-xs text-slate-500 mt-3">Recall the meaning & use it in a sentence.</div>`}</div>
+              <div class="grid grid-cols-2 gap-2 mt-4"><button id="vq-rev" class="py-2.5 rounded-xl border border-slate-200 text-xs font-bold">${revealed ? 'Hide' : 'Reveal'}</button><button id="vq-next" class="py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">${qIdx === bank.length - 1 ? 'Done (+10 XP)' : 'Next →'}</button></div>
+            </div>
+          </div>`;
+        lucide.createIcons();
+        document.getElementById('close-vq').onclick = () => mr.classList.add('hidden');
+        document.getElementById('vq-rev').onclick = () => { revealed = !revealed; paint(); };
+        document.getElementById('vq-next').onclick = () => {
+          if (qIdx === bank.length - 1) { state.xp += 10; saveState(); mr.classList.add('hidden'); showToast('+10 XP · Collocations reviewed!'); render(); }
+          else { qIdx++; revealed = false; paint(); }
+        };
+      };
+      paint();
+    }
+
+    // =========================================================================
+    // ONBOARDING SCREENS (WELCOME -> DIAGNOSTIC -> RESULTS -> PAYWALL)
+    // =========================================================================
+    function renderWelcome() {
+      return `
+        <div class="min-h-screen bg-gradient-to-b from-slate-950 via-indigo-950 to-slate-900 text-white flex flex-col">
+          <div class="max-w-lg mx-auto w-full flex-1 flex flex-col justify-between px-5 py-7">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2"><div class="w-9 h-9 rounded-xl bg-indigo-500 flex items-center justify-center shadow-lg"><i data-lucide="trending-up" class="w-5 h-5"></i></div><span class="font-extrabold text-lg tracking-tight">BandLift</span></div>
+              <span class="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-semibold text-indigo-200 border border-white/10">Launch Edition · v3</span>
+            </div>
+            <div class="my-4 animate-in">
+              <div class="flex justify-center"><nimbus-tutor state="happy" style="width:170px"></nimbus-tutor></div>
+              <div class="mt-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-400/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Topic Packs + Custom Link Studio</div>
+              <h1 class="text-3xl font-extrabold leading-[1.12] tracking-tight mt-3">Train for hours on <span class="text-indigo-400">real topics</span> & any link you paste.</h1>
+              <p class="mt-3 text-slate-300 text-sm leading-relaxed">6 cross-skill IELTS Topic Packs, animated AI teacher examiner, timed Exam Mode, and a Custom Source Studio that turns YouTube, Docs, or articles into saved study notebooks.</p>
+            </div>
+            <div class="space-y-2.5">
+              <button id="start-diag-btn" class="w-full py-4 rounded-2xl bg-indigo-500 hover:bg-indigo-400 font-bold text-sm shadow-xl flex items-center justify-center gap-2">Start Free 5-Min Diagnostic <i data-lucide="arrow-right" class="w-4 h-4"></i></button>
+              <button id="skip-to-app-btn" class="w-full py-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-semibold text-xs">Skip diagnostic & explore full app</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderDiagnostic() {
+      const pct = ((state.diagStep + 1) / 4) * 100;
+      let body = '';
+      if (state.diagStep === 0) {
+        body = `
+          <h2 class="text-2xl font-extrabold text-slate-900">Build your band plan</h2>
+          <p class="text-sm text-slate-500 mt-1">Saved as personal memory so AI Speaking prompts fit your real life.</p>
+          <div class="mt-5 space-y-4">
+            <div><label class="text-xs font-bold text-slate-600 uppercase">First Name</label><input id="d-name" value="${escapeHtml(state.user.name)}" class="mt-1.5 w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-medium"/></div>
+            <div><label class="text-xs font-bold text-slate-600 uppercase">Target Overall Band</label>
+              <div class="grid grid-cols-4 gap-2 mt-1.5">${[6.5,7.0,7.5,8.0].map(b => `<button data-target="${b}" class="d-target py-2.5 rounded-xl text-sm font-bold border ${state.user.targetBand === b ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">${b.toFixed(1)}</button>`).join('')}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="text-xs font-bold text-slate-600 uppercase">Hometown</label><input id="d-home" value="${escapeHtml(state.user.hometown)}" class="mt-1.5 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm"/></div>
+              <div><label class="text-xs font-bold text-slate-600 uppercase">Hobby</label><input id="d-hobby" value="${escapeHtml(state.user.hobby)}" class="mt-1.5 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm"/></div>
+            </div>
+          </div>`;
+      } else if (state.diagStep === 1) {
+        body = `<span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-bold">Speaking Check</span><h2 class="text-xl font-extrabold text-slate-900 mt-3">Closest to your natural Speaking style?</h2>
+          <div class="mt-4 space-y-2.5">${[
+            { id: 'b55', label: 'Short pauses & simple words', quote: '"Um, it is very good and nice. I like food there."' },
+            { id: 'b65', label: 'Fluent, some fillers/repetition', quote: '"Actually I like the cafés because it\'s very good for relaxing."' },
+            { id: 'b75', label: 'Varied phrasing & detail', quote: '"What draws me in is the lively mix of old streets and hillside cafés."' }
+          ].map(o => `<button data-sc="${o.id}" class="d-sc w-full text-left p-4 rounded-2xl border-2 ${state.diagAnswers.speakingChoice === o.id ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-white'}"><div class="text-xs font-bold text-indigo-600">${o.label}</div><div class="text-sm text-slate-700 mt-1 italic">${o.quote}</div></button>`).join('')}</div>`;
+      } else if (state.diagStep === 2) {
+        body = `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">Reading Trap Check</span><h2 class="text-xl font-extrabold text-slate-900 mt-3">Spot the T/F/NG trap</h2>
+          <div class="mt-3 p-3.5 rounded-2xl bg-slate-100 text-sm text-slate-700">"Electric bikes reduced short car trips in most pilot neighborhoods."</div>
+          <p class="text-sm font-bold text-slate-900 mt-4">Statement: "Electric bikes eliminated car trips in all pilot neighborhoods."</p>
+          <div class="grid grid-cols-3 gap-2 mt-3">${['TRUE','FALSE','NOT GIVEN'].map(o => `<button data-r1="${o}" class="d-r1 py-3 rounded-xl text-xs font-bold border-2 ${state.diagAnswers.reading1 === o ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white'}">${o}</button>`).join('')}</div>`;
+      } else {
+        body = `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">Writing Check</span><h2 class="text-xl font-extrabold text-slate-900 mt-3">Pick the stronger Task 2 opening</h2>
+          <div class="mt-4 space-y-2.5">${[
+            { id: 'cliche', text: '"Nowadays, in this era of globalization, social media plays a pivotal role in every coin having two sides."' },
+            { id: 'strong', text: '"Although social media connects dispersed communities instantly, it often fragments young adults\' attention."' }
+          ].map(o => `<button data-wc="${o.id}" class="d-wc w-full text-left p-4 rounded-2xl border-2 text-sm ${state.diagAnswers.writingChoice === o.id ? 'border-indigo-600 bg-indigo-50 font-medium' : 'border-slate-200 bg-white'}">${o.text}</button>`).join('')}</div>`;
+      }
+      return `<div class="min-h-screen bg-[#F6F7FB] flex flex-col"><div class="max-w-lg mx-auto w-full flex-1 flex flex-col px-5 py-6">
+        <div class="flex items-center gap-3 mb-6"><button id="diag-back-btn" class="p-2 rounded-xl bg-white border border-slate-200"><i data-lucide="arrow-left" class="w-4 h-4"></i></button><div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden"><div class="h-full bg-indigo-600 transition-all" style="width:${pct}%"></div></div><span class="text-xs font-bold text-slate-500">${state.diagStep+1}/4</span></div>
+        <div class="flex-1 animate-in">${body}</div>
+        <button id="diag-next-btn" class="mt-6 w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-sm">${state.diagStep===3?'Generate My Band Estimate →':'Continue →'}</button>
+      </div></div>`;
+    }
+
+    function renderResults() {
+      const est = averageBand(), gap = Math.max(0.5, state.user.targetBand - Number(est)).toFixed(1);
+      return `<div class="min-h-screen bg-[#F6F7FB] flex flex-col"><div class="max-w-lg mx-auto w-full flex-1 flex flex-col justify-between px-5 py-8 animate-in">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2"><span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Diagnostic Complete</span><nimbus-tutor state="excited" plain style="width:92px"></nimbus-tutor></div>
+          <h2 class="text-2xl font-extrabold text-slate-900">Your starting point, ${escapeHtml(state.user.name)}.</h2>
+          <div class="mt-5 p-5 rounded-3xl bg-gradient-to-br from-slate-900 to-indigo-950 text-white flex items-center justify-between shadow-xl">
+            <div><div class="text-xs uppercase text-indigo-300 font-semibold">Estimated Band</div><div class="text-5xl font-extrabold mt-1">${est}</div><div class="text-xs text-emerald-300 font-semibold mt-1.5">+${gap} to reach ${state.user.targetBand.toFixed(1)}</div></div>
+            ${svgReadinessRing(readinessPct())}
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 mt-4">${Object.entries(state.bands).map(([k,v]) => `<div class="p-3.5 rounded-2xl bg-white border border-slate-200 flex items-center justify-between"><span class="text-xs font-semibold text-slate-500 capitalize">${k}</span><span class="text-base font-extrabold text-slate-900">${v.toFixed(1)}</span></div>`).join('')}</div>
+          <div class="mt-4 p-4 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-xs font-bold text-amber-800 uppercase">#1 Error DNA Blocker</div><p class="text-sm font-semibold text-slate-900 mt-1">${state.errorDNA[0].label}</p><p class="text-xs text-slate-600 mt-1">${state.errorDNA[0].tip}</p></div>
+        </div>
+        <button id="go-paywall-btn" class="mt-6 w-full py-4 rounded-2xl bg-indigo-600 text-white font-bold text-sm">See My Band Upgrade Plan →</button>
+      </div></div>`;
+    }
+
+    function renderPaywall() {
+      return `<div class="min-h-screen bg-gradient-to-b from-indigo-950 via-slate-950 to-slate-900 text-white flex flex-col"><div class="max-w-lg mx-auto w-full flex-1 flex flex-col justify-between px-5 py-7 animate-in">
+        <div>
+          <div class="flex items-center justify-between"><span class="px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-300 text-[11px] font-bold">BandLift Pro</span><button id="paywall-skip-btn" class="text-xs font-semibold text-slate-400">Continue free →</button></div>
+          <h2 class="text-3xl font-extrabold mt-4">Move from ${averageBand()} to <span class="text-emerald-400">${state.user.targetBand.toFixed(1)}</span> faster.</h2>
+          <div class="mt-5 space-y-2.5 text-sm">${['Custom Source Studio (YouTube/Doc/Article → Notebooks)','6 Cross-Skill IELTS Topic Packs & Timed Exam Mode','Animated AI Teacher Examiner (Parts 1, 2 & 3)','Task 1 & 2 Anti-Template Writing Lab'].map(i => `<div class="flex items-center gap-2.5"><div class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3.5 h-3.5"></i></div><span>${i}</span></div>`).join('')}</div>
+          <div class="mt-6 space-y-2.5">
+            <button data-plan="quarterly" class="plan-pick w-full p-4 rounded-2xl border-2 border-emerald-400 bg-emerald-400/10 text-left flex items-center justify-between"><div><div class="font-bold text-sm">3-Month Band Sprint <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950 text-[9px] font-extrabold">BEST</span></div><div class="text-xs text-slate-300">$29.97 once</div></div><div class="text-lg font-extrabold">$9.99<span class="text-[10px] font-normal">/mo</span></div></button>
+            <button data-plan="monthly" class="plan-pick w-full p-4 rounded-2xl border border-white/15 bg-white/5 text-left flex items-center justify-between"><div><div class="font-bold text-sm">Monthly Flex</div><div class="text-xs text-slate-300">Cancel anytime</div></div><div class="text-lg font-extrabold">$19.99<span class="text-[10px] font-normal">/mo</span></div></button>
+            <button data-plan="trial" class="plan-pick w-full p-3.5 rounded-2xl border border-white/15 bg-white/5 text-left flex items-center justify-between"><div class="font-bold text-sm">7-Day Free Trial</div><div class="text-sm font-extrabold text-indigo-300">$0 today</div></button>
+          </div>
+        </div>
+        <button id="open-checkout-btn" class="mt-6 w-full py-4 rounded-2xl bg-emerald-400 text-slate-950 font-extrabold text-sm">Start Simulated Checkout →</button>
+      </div></div>`;
+    }
+
+    // =========================================================================
+    // MAIN APP TABS
+    // =========================================================================
+    function renderHomeTab() {
+      const tp = activeTopicPack();
+      const doneCount = state.dailyTasks.filter(t => t.done).length;
+      const weakest = Object.entries(state.bands).sort((a,b) => a[1]-b[1])[0][0];
+      return `
+        <div class="space-y-4 animate-in">
+          <!-- Hero Card -->
+          <div class="p-5 rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 text-white shadow-lg">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="text-xs text-indigo-200 font-semibold">Welcome, ${escapeHtml(state.user.name)}</p>
+                <h2 class="text-2xl font-extrabold mt-0.5">Band ${averageBand()} → ${state.user.targetBand.toFixed(1)}</h2>
+                <p class="text-[11px] text-slate-300 mt-1">${state.user.examDays}d left · Focus: <span class="capitalize text-amber-300 font-bold">${weakest}</span></p>
+              </div>
+              ${svgReadinessRing(readinessPct())}
+            </div>
+            <div class="mt-4">
+              <div class="flex justify-between text-[11px] font-semibold text-indigo-200 mb-1"><span>Daily queue (${doneCount}/${state.dailyTasks.length})</span><span class="text-amber-300 flex items-center gap-1"><i data-lucide="flame" class="w-3.5 h-3.5"></i> ${state.streak}d · ${state.xp} XP</span></div>
+              <div class="h-2 bg-white/15 rounded-full overflow-hidden"><div class="h-full bg-emerald-400 transition-all" style="width:${Math.round(doneCount/state.dailyTasks.length*100)}%"></div></div>
+            </div>
+          </div>
+
+          <!-- 4-Skill Quick Pills -->
+          <div class="grid grid-cols-4 gap-2">
+            ${[{k:'speaking',l:'Speak',t:'speak'},{k:'writing',l:'Write',t:'write'},{k:'reading',l:'Read',t:'readlisten'},{k:'listening',l:'Listen',t:'readlisten'}].map(s => `
+              <button data-goto="${s.t}" class="home-task p-2.5 rounded-2xl bg-white border ${s.k===weakest?'border-amber-300 bg-amber-50/40':'border-slate-200'} text-center">
+                <div class="text-[10px] font-bold text-slate-500">${s.l}</div>
+                <div class="text-base font-extrabold text-slate-900">${state.bands[s.k].toFixed(1)}</div>
+              </button>`).join('')}
+          </div>
+
+          <!-- Tools Strip -->
+          <div class="grid grid-cols-4 gap-2">
+            <button id="open-calc-btn" class="p-2.5 rounded-2xl bg-white border border-slate-200 flex flex-col items-center gap-1"><i data-lucide="calculator" class="w-4 h-4 text-indigo-600"></i><span class="text-[10px] font-bold text-slate-700">Band Calc</span></button>
+            <button id="open-desc-btn" class="p-2.5 rounded-2xl bg-white border border-slate-200 flex flex-col items-center gap-1"><i data-lucide="file-check-2" class="w-4 h-4 text-emerald-600"></i><span class="text-[10px] font-bold text-slate-700">Rubric</span></button>
+            <button id="open-commute-btn" class="p-2.5 rounded-2xl bg-indigo-600 text-white flex flex-col items-center gap-1"><i data-lucide="layers" class="w-4 h-4"></i><span class="text-[10px] font-bold">Commute</span></button>
+            <button data-goto="studio" class="home-task p-2.5 rounded-2xl bg-slate-900 text-white flex flex-col items-center gap-1"><i data-lucide="link-2" class="w-4 h-4 text-emerald-400"></i><span class="text-[10px] font-bold">Paste URL</span></button>
+          </div>
+
+          <!-- Cross-Skill Topic Packs -->
+          <div>
+            <div class="flex items-center justify-between mb-2 px-1">
+              <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Cross-Skill Topic Packs</h3>
+              <span class="text-[10px] font-semibold text-indigo-600">Active: ${tp.name}</span>
+            </div>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${TOPIC_PACKS.map(p => `
+                <button data-tpack="${p.id}" class="topic-pack-btn shrink-0 w-28 p-3 rounded-2xl border-2 text-left transition ${state.activeTopic===p.id?'border-indigo-600 bg-indigo-50/70':'border-slate-200 bg-white'}">
+                  <div class="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center mb-1.5"><i data-lucide="${p.icon}" class="w-4 h-4 text-indigo-600"></i></div>
+                  <div class="text-xs font-bold text-slate-900 truncate">${p.name}</div>
+                  <div class="h-1 bg-slate-200 rounded-full mt-1.5 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${state.topicProgress[p.id]||0}%"></div></div>
+                </button>`).join('')}
+            </div>
+            <div class="mt-2 p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <div class="text-[10px] font-bold uppercase text-indigo-600">Shared Vocab · ${tp.name}</div>
+                <div class="font-semibold text-slate-700 truncate">${tp.vocab.join(' · ')}</div>
+              </div>
+              <button data-goto="write" class="home-task shrink-0 px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-[11px]">Practice</button>
+            </div>
+          </div>
+
+          <!-- Daily Adaptive Queue -->
+          <div>
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 px-1">Today's Queue</h3>
+            <div class="space-y-2">${state.dailyTasks.map(t => `
+              <button data-goto="${t.tab}" class="home-task w-full p-3.5 rounded-2xl bg-white border ${t.done?'border-emerald-200 bg-emerald-50/40':'border-slate-200'} flex items-center justify-between text-left">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl flex items-center justify-center ${t.done?'bg-emerald-100 text-emerald-600':'bg-indigo-50 text-indigo-600'}"><i data-lucide="${t.done?'check-circle-2':t.tab==='speak'?'mic':t.tab==='write'?'pen-line':'book-open'}" class="w-4 h-4"></i></div>
+                  <div><div class="text-sm font-bold ${t.done?'text-emerald-900 line-through':'text-slate-900'}">${t.title}</div><div class="text-xs text-slate-500">${t.meta}</div></div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+              </button>`).join('')}</div>
+          </div>
+        </div>`;
+    }
+
+    function renderSpeakTab() {
+      const tp = activeTopicPack();
+      const locked = !state.isPremium && state.speakPart !== 'part1';
+      const promptText = state.speakPart === 'part1'
+        ? `Topic (${tp.name}): ${tp.speakP1} Also, since you live in ${state.user.hometown}, how does that compare locally?`
+        : state.speakPart === 'part2' ? tp.speakP2 : tp.speakP3;
+      const analysis = state.speakLastAnalysis;
+
+      return `
+        <div class="space-y-4 animate-in">
+          <div class="flex items-center gap-1.5 bg-slate-200/70 p-1 rounded-2xl">
+            ${['part1','part2','part3'].map(p => `<button data-part="${p}" class="speak-part-btn flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 ${state.speakPart===p?'bg-white text-slate-900 shadow-sm':'text-slate-600'}">${p.replace('part','Part ')} ${(!state.isPremium && p!=='part1')?'<i data-lucide="lock" class="w-3 h-3 text-amber-600"></i>':''}</button>`).join('')}
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold">Pack: ${tp.name}</span>
+            <div class="flex items-center gap-1.5">
+              <button id="toggle-pressure-btn" class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${state.speakPressure?'bg-rose-50 border-rose-200 text-rose-700':'bg-white border-slate-200 text-slate-600'}">${state.speakPressure?'Exam Pressure':'Drill Mode'}</button>
+              ${state.speakPart === 'part2' && !locked ? `<button id="start-p2-timer" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 text-white"><span id="exam-timer-val">${state.examTimerRunning?formatSec(state.examTimerSec):'02:00'}</span></button>` : ''}
+            </div>
+          </div>
+
+          ${locked ? `
+            <div class="p-6 rounded-3xl bg-gradient-to-br from-slate-900 to-indigo-950 text-white text-center shadow-lg">
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-400/20 text-amber-300 flex items-center justify-center"><i data-lucide="crown" class="w-7 h-7"></i></div>
+              <h3 class="text-lg font-extrabold mt-3">Unlock ${state.speakPart.replace('part','Part ')}</h3>
+              <p class="text-xs text-slate-300 mt-1">Pro unlocks timed 2-minute Part 2 cue cards & Part 3 abstract debates.</p>
+              <button id="unlock-from-speak" class="mt-4 px-5 py-3 rounded-2xl bg-emerald-400 text-slate-950 text-xs font-extrabold">Unlock with Demo Checkout</button>
+            </div>
+          ` : `
+            <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+              <div class="flex items-center gap-3">
+                <nimbus-tutor state="${state.speakAvatarState}" plain style="width:112px;flex-shrink:0"></nimbus-tutor>
+                <div class="flex-1 min-w-0">
+                  <div class="text-[10px] font-bold uppercase text-indigo-600">AI Examiner · ${state.speakPart.replace('part','Part ')}</div>
+                  <p class="text-xs sm:text-sm font-medium text-slate-800 leading-relaxed mt-1">${promptText}</p>
+                  <button id="hear-examiner-btn" class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-[11px] font-bold"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Hear Examiner</button>
+                </div>
+              </div>
+
+              ${state.speakPart === 'part2' ? `<textarea id="part2-notes" rows="2" placeholder="1-minute scratchpad bullet notes…" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">${escapeHtml(state.speakPart2Notes)}</textarea>` : ''}
+
+              <div class="pt-1 flex flex-col items-center border-t border-slate-100">
+                <div class="flex items-end gap-1 h-7 mb-2 ${state.speakRecording?'':'opacity-25'}">${[1,2,3,4,5,6,7].map(() => `<span class="w-1.5 bg-indigo-600 rounded-full ${state.speakRecording?'wave-bar':'h-2'}"></span>`).join('')}</div>
+                <button id="mic-sim-btn" class="w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg ${state.speakRecording?'bg-rose-500 mic-recording':'bg-indigo-600'}"><i data-lucide="${state.speakRecording?'square':'mic'}" class="w-6 h-6"></i></button>
+                <div id="mic-timer-label" class="text-xs font-semibold text-slate-500 mt-1.5">${state.speakRecording?`Listening… ${state.speakTimer}s`:'Tap mic to simulate live voice'}</div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button data-preset="b6" class="speak-preset-btn py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700">Simulate Band 6.0</button>
+                <button data-preset="b75" class="speak-preset-btn py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700">Simulate Band 7.5</button>
+              </div>
+              <div class="flex gap-2">
+                <input id="custom-speak-input" placeholder="Or type your answer to analyze…" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"/>
+                <button id="custom-speak-send" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Check</button>
+              </div>
+            </div>
+
+            ${analysis ? `
+              <div class="p-4 rounded-3xl bg-white border-2 border-indigo-100 shadow-sm space-y-3 animate-in">
+                <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase text-indigo-600">4-Criteria Turn Report</span><span class="px-2.5 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold">Band ${analysis.band.toFixed(1)}</span></div>
+                <div class="grid grid-cols-4 gap-1.5 text-center">${[{l:'Fluency',v:analysis.criteria.fluency},{l:'Lexical',v:analysis.criteria.lexical},{l:'Grammar',v:analysis.criteria.grammar},{l:'Pron.',v:analysis.criteria.pron}].map(c => `<div class="p-2 rounded-xl bg-slate-50"><div class="text-xs font-extrabold">${c.v.toFixed(1)}</div><div class="text-[9px] text-slate-500 font-semibold">${c.l}</div></div>`).join('')}</div>
+                <div class="text-xs text-slate-600"><strong>Fillers:</strong> ${analysis.fillerCount} · <strong>WPM:</strong> ${analysis.wpm} · <strong>Tip:</strong> ${analysis.pronTip}</div>
+                <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                  <div class="text-[10px] font-bold uppercase text-emerald-700 mb-1">Band +1 Upgrade (Your Own Ideas)</div>
+                  <p class="text-xs text-slate-800 leading-relaxed font-medium">"${escapeHtml(analysis.upgraded)}"</p>
+                  <button id="retry-upgraded-btn" class="mt-2.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Mark Retry Complete (+25 XP)</button>
+                </div>
+              </div>` : ''}
+          `}
+        </div>`;
+    }
+
+    function renderWriteTab() {
+      const tp = activeTopicPack();
+      const drill = WRITING_DRILLS[state.writeDrillIdx];
+      const activeText = state.writeTaskType === 'task1' ? state.task1Text : state.essayText;
+      const wordCount = (activeText.match(/[a-z']+/gi) || []).length;
+      const targetWords = state.writeTaskType === 'task1' ? 150 : 250;
+      const ea = state.essayAnalysis;
+
+      return `
+        <div class="space-y-4 animate-in">
+          <div class="flex gap-1.5 bg-slate-200/70 p-1 rounded-2xl">
+            <button data-wt="essay" class="write-sub-btn flex-1 py-2 rounded-xl text-xs font-bold ${state.writeTab==='essay'?'bg-white shadow-sm text-slate-900':'text-slate-600'}">Essay & Chart Lab</button>
+            <button data-wt="drills" class="write-sub-btn flex-1 py-2 rounded-xl text-xs font-bold ${state.writeTab==='drills'?'bg-white shadow-sm text-slate-900':'text-slate-600'}">3-Min Micro-Drills</button>
+          </div>
+
+          ${state.writeTab === 'drills' ? `
+            <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+              <div class="flex justify-between"><span class="text-[11px] font-bold text-indigo-600 uppercase">Drill ${state.writeDrillIdx+1}/${WRITING_DRILLS.length}</span><span class="text-xs text-slate-400 font-semibold">${drill.title}</span></div>
+              <p class="text-sm font-bold text-slate-900">${drill.prompt}</p>
+              <div class="space-y-2">${drill.options.map((opt, idx) => {
+                const chosen = state.writeDrillFeedback?.idx === idx;
+                const cls = state.writeDrillFeedback ? opt.correct ? 'border-emerald-500 bg-emerald-50' : chosen ? 'border-rose-400 bg-rose-50' : 'border-slate-200 opacity-60' : 'border-slate-200 bg-white';
+                return `<button data-wd="${idx}" class="w-drill-opt w-full text-left p-3.5 rounded-2xl border-2 text-xs ${cls}">${opt.text}</button>`;
+              }).join('')}</div>
+              ${state.writeDrillFeedback ? `<div class="p-3 rounded-xl text-xs font-medium ${state.writeDrillFeedback.correct?'bg-emerald-100 text-emerald-900':'bg-rose-100 text-rose-900'}">${state.writeDrillFeedback.explain}</div><button id="next-wdrill-btn" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Next Micro-Drill →</button>` : ''}
+            </div>
+          ` : `
+            <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex gap-1.5">
+                  <button data-tt="task2" class="write-task-btn px-3 py-1 rounded-full text-[11px] font-bold ${state.writeTaskType==='task2'?'bg-indigo-600 text-white':'bg-slate-100 text-slate-600'}">Task 2 · ${tp.writeType}</button>
+                  <button data-tt="task1" class="write-task-btn px-3 py-1 rounded-full text-[11px] font-bold ${state.writeTaskType==='task1'?'bg-indigo-600 text-white':'bg-slate-100 text-slate-600'}">Task 1 Chart</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="toggle-write-timer" class="px-2.5 py-1 rounded-full bg-slate-900 text-white text-[10px] font-bold"><span id="exam-timer-val">${state.examTimerRunning?formatSec(state.examTimerSec):(state.writeTaskType==='task1'?'20:00':'40:00')}</span></button>
+                  <span class="text-[11px] font-bold ${wordCount>=targetWords?'text-emerald-600':'text-amber-600'}">${wordCount}/${targetWords}w</span>
+                </div>
+              </div>
+              ${state.writeTaskType === 'task1' ? svgTask1Chart() : `
+                <div class="p-3 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-1.5">
+                  <div class="text-[10px] font-bold uppercase text-indigo-700">${tp.name} · Official Prompt</div>
+                  <p class="text-xs font-semibold text-slate-800">${tp.writePrompt}</p>
+                  <details class="text-[11px] text-slate-600"><summary class="font-bold text-indigo-600 cursor-pointer">View Band 7.5+ Outline Hint</summary><ul class="list-disc pl-4 mt-1 space-y-0.5">${tp.writeOutline.map(o => `<li>${o}</li>`).join('')}</ul></details>
+                </div>`}
+              <textarea id="essay-input" rows="5" class="w-full p-3.5 rounded-2xl border border-slate-200 text-sm leading-relaxed">${escapeHtml(activeText)}</textarea>
+              <button id="analyze-essay-btn" class="w-full py-3 rounded-2xl bg-indigo-600 text-white text-sm font-bold shadow-md">Analyze & Highlight My Writing</button>
+            </div>
+            ${ea ? `
+              <div class="p-4 rounded-3xl bg-white border-2 border-indigo-100 shadow-sm space-y-3 animate-in">
+                <div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-500">Est. Paragraph Band</span><span class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold">Band ${ea.band.toFixed(1)}</span></div>
+                <div class="flex gap-2 text-[10px] font-bold"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">${ea.cliches} Clichés</span><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800">${ea.weak} Weak</span><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${ea.strong} Strong</span></div>
+                <div id="essay-highlighted" class="p-3.5 rounded-2xl bg-slate-50 text-sm leading-7 text-slate-800">${highlightEssayHtml(activeText)}</div>
+                ${state.selectedHighlight ? `<div class="p-3.5 rounded-2xl bg-slate-900 text-white space-y-2"><div class="text-xs font-bold text-amber-300">${state.selectedHighlight.label}</div><p class="text-xs text-slate-200">${state.selectedHighlight.note}</p>${state.selectedHighlight.swap?`<button id="swap-hl-btn" class="px-3.5 py-2 rounded-xl bg-emerald-400 text-slate-950 text-xs font-extrabold">Swap with "${state.selectedHighlight.swap}"</button>`:''}</div>` : `<p class="text-[11px] text-slate-400">Tap any highlighted phrase above to fix it.</p>`}
+              </div>` : ''}
+          `}
+        </div>`;
+    }
+
+    function renderReadListenTab() {
+      const filteredReadings = READING_LIBRARY.filter(r => state.readingFilterType === 'ALL' || r.type === state.readingFilterType);
+      const passage = filteredReadings.find(r => r.id === state.readingSelectedId) || filteredReadings[0];
+      const listenItem = LISTENING_LIBRARY[state.listenIdx] || LISTENING_LIBRARY[0];
+
+      return `
+        <div class="space-y-4 animate-in">
+          <div class="flex gap-1.5 bg-slate-200/70 p-1 rounded-2xl">
+            <button data-rl="reading" class="rl-sub-btn flex-1 py-2 rounded-xl text-xs font-bold ${state.rlTab==='reading'?'bg-white shadow-sm text-slate-900':'text-slate-600'}">Reading Library (${READING_LIBRARY.length})</button>
+            <button data-rl="listening" class="rl-sub-btn flex-1 py-2 rounded-xl text-xs font-bold ${state.rlTab==='listening'?'bg-white shadow-sm text-slate-900':'text-slate-600'}">Listening Lab (${LISTENING_LIBRARY.length})</button>
+          </div>
+
+          ${state.rlTab === 'reading' ? `
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex gap-1.5">${['ALL','T/F/NG','Headings'].map(ft => `<button data-rft="${ft}" class="rft-btn px-2.5 py-1 rounded-full text-[11px] font-bold border ${state.readingFilterType===ft?'bg-emerald-600 text-white border-emerald-600':'bg-white text-slate-600 border-slate-200'}">${ft}</button>`).join('')}</div>
+              <button id="toggle-read-timer" class="px-2.5 py-1 rounded-full bg-slate-900 text-white text-[10px] font-bold"><span id="exam-timer-val">${state.examTimerRunning?formatSec(state.examTimerSec):'15:00'}</span></button>
+            </div>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${filteredReadings.map(r => `<button data-rid="${r.id}" class="rp-pick shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold border ${passage.id===r.id?'bg-indigo-600 text-white border-indigo-600':'bg-white text-slate-600 border-slate-200'}">${r.title}</button>`).join('')}
+            </div>
+            <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+              <div class="flex items-center justify-between"><span class="text-xs font-bold text-emerald-700 uppercase">${passage.title}</span><span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">${passage.type}</span></div>
+              <div class="space-y-1.5">${passage.sentences.map(s => {
+                const pinned = state.readingPinnedSentence === s.id;
+                const correctS = state.readingSubmitted && s.id === passage.correctEvidence;
+                return `<button data-sid="${s.id}" class="read-sent w-full text-left p-2.5 rounded-xl border-2 text-xs leading-relaxed ${correctS?'bg-emerald-50 border-emerald-500':pinned?'bg-indigo-50 border-indigo-500':'bg-slate-50 border-transparent text-slate-700'}"><span class="font-bold text-[10px] mr-1 opacity-60">${s.id}</span>${s.text}</button>`;
+              }).join('')}</div>
+              <div class="pt-2 border-t border-slate-100">
+                <p class="text-xs font-bold text-slate-900">${passage.question}</p>
+                <div class="grid ${passage.options.length===3 && passage.type==='T/F/NG'?'grid-cols-3':'grid-cols-1'} gap-2 mt-2.5">${passage.options.map(o => `<button data-ro="${escapeHtml(o)}" class="read-opt py-2.5 px-3 rounded-xl text-xs font-bold border-2 ${state.readingSelectedOption===o?'bg-indigo-600 border-indigo-600 text-white':'bg-white border-slate-200 text-slate-700'}">${o}</button>`).join('')}</div>
+                <button id="submit-read-btn" class="mt-3 w-full py-3 rounded-2xl bg-slate-900 text-white text-xs font-bold">Check Answer & Evidence</button>
+              </div>
+              ${state.readingSubmitted ? `<div class="p-3.5 rounded-2xl text-xs leading-relaxed ${state.readingSelectedOption===passage.correctOption?'bg-emerald-50 border border-emerald-200':'bg-rose-50 border border-rose-200'}"><div class="font-bold mb-1">${state.readingSelectedOption===passage.correctOption?'Spot on!':'Trap caught!'} Key phrase: <span class="underline">${passage.trapWord}</span></div><p>${passage.explanation}</p></div>` : ''}
+              <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">${passage.collocations.map((c,i) => `<button data-col="${i}" class="save-col-btn px-2.5 py-1.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold">+ ${c.phrase}</button>`).join('')}</div>
+            </div>
+          ` : `
+            <div class="flex gap-2">${LISTENING_LIBRARY.map((l, idx) => `<button data-lidx="${idx}" class="lp-pick flex-1 py-1.5 px-2 rounded-xl text-[11px] font-bold border ${state.listenIdx===idx?'bg-indigo-600 text-white border-indigo-600':'bg-white text-slate-600 border-slate-200'} truncate">${l.title}</button>`).join('')}</div>
+            <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-wrap gap-2">${[0.85,1.0,1.15].map(sp => `<button data-sp="${sp}" class="listen-sp px-3 py-1 rounded-full text-xs font-bold border ${state.listenSpeed===sp?'bg-slate-900 text-white border-slate-900':'bg-white border-slate-200'}">${sp}x</button>`).join('')}${['British','Australian','American'].map(ac => `<button data-ac="${ac}" class="listen-ac px-2.5 py-1 rounded-full text-[11px] font-semibold border ${state.listenAccent===ac?'bg-indigo-50 border-indigo-300 text-indigo-700':'bg-white border-slate-200'}">${ac}</button>`).join('')}</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="play-full-clip" class="py-3 rounded-2xl bg-indigo-600 text-white text-xs font-bold flex items-center justify-center gap-1.5"><i data-lucide="play" class="w-4 h-4"></i> Full Clip</button>
+                <button id="play-key-clip" class="py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center justify-center gap-1.5"><i data-lucide="rewind" class="w-4 h-4"></i> Replay Key 5s</button>
+              </div>
+              <div class="space-y-2 pt-2 border-t border-slate-100">
+                <p class="text-xs font-bold text-slate-900">${listenItem.question}</p>
+                ${listenItem.options.map((opt, idx) => `<button data-la="${idx}" class="listen-opt w-full text-left p-3 rounded-xl border-2 text-xs font-semibold ${state.listenAnswer===idx?'border-indigo-600 bg-indigo-50':'border-slate-200 bg-white'}">${opt}</button>`).join('')}
+                <button id="submit-listen-btn" class="w-full py-3 rounded-2xl bg-slate-900 text-white text-xs font-bold">Check Listening Answer</button>
+              </div>
+              ${state.listenSubmitted ? `<div class="p-3.5 rounded-2xl text-xs ${state.listenAnswer===listenItem.correctIndex?'bg-emerald-50 border border-emerald-200':'bg-rose-50 border border-rose-200'}"><strong>${state.listenAnswer===listenItem.correctIndex?'Correct!':'Missed the trap.'}</strong> ${listenItem.trapExplanation}<button id="toggle-transcript-btn" class="block mt-2 text-indigo-700 font-bold underline">${state.listenShowTranscript?'Hide Transcript':'Show Transcript'}</button>${state.listenShowTranscript?`<p class="mt-2 p-2.5 rounded-xl bg-white/80 italic">"${listenItem.transcript}"</p>`:''}</div>` : ''}
+            </div>
+          `}
+        </div>`;
+    }
+
+    // =========================================================================
+    // CUSTOM SOURCE STUDIO (URL / YOUTUBE / DOC / TEXT -> SAVED NOTEBOOKS)
+    // =========================================================================
+    function renderStudioTab() {
+      const activeNb = state.customNotebooks.find(n => n.id === state.activeNotebookId) || state.customNotebooks[0];
+
+      return `
+        <div class="space-y-4 animate-in">
+          <!-- Header Card -->
+          <div class="p-4 rounded-3xl bg-gradient-to-br from-slate-900 to-indigo-950 text-white flex items-center justify-between gap-3">
+            <div>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300 text-[10px] font-bold uppercase">Custom Source Studio</span>
+              <h2 class="text-lg font-extrabold mt-1">Turn any link into IELTS prep</h2>
+              <p class="text-[11px] text-slate-300">Paste a YouTube URL, Google Doc, article, or raw notes.</p>
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center shrink-0"><i data-lucide="sparkles" class="w-5 h-5 text-emerald-300"></i></div>
+          </div>
+
+          ${state.studioStage === 'analyzing' ? `
+            <div class="p-6 rounded-3xl bg-white border border-slate-200 text-center space-y-3 animate-in">
+              <div class="w-10 h-10 mx-auto border-4 border-indigo-100 border-t-indigo-600 rounded-full animate-spin"></div>
+              <div class="text-sm font-extrabold text-slate-900">Analyzing your resource…</div>
+              <div class="text-xs text-slate-500">${['Connecting to source URL…','Extracting transcript & key sentences…','Detecting IELTS Band vocabulary & traps…'][state.studioAnalyzeStep] || 'Preparing notebook options…'}</div>
+            </div>
+          ` : state.studioStage === 'configure' && state.studioPendingSource ? `
+            <div class="p-4 rounded-3xl bg-white border-2 border-indigo-200 space-y-3 animate-in">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-[10px] font-bold uppercase text-indigo-600">${state.studioPendingSource.sourceType} Detected · Band ${state.studioPendingSource.bandLevel}</span>
+                  <h3 class="text-sm font-extrabold text-slate-900">${escapeHtml(state.studioPendingSource.title)}</h3>
+                </div>
+                <button id="studio-cancel-cfg" class="p-1.5 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+              </div>
+              <p class="text-xs text-slate-600">What should AI build into your custom notebook?</p>
+              <div class="space-y-1.5">
+                ${[
+                  { k: 'summary', l: 'Study Notebook Summary (3 key takeaways)' },
+                  { k: 'reading', l: 'Reading Evidence T/F/NG Quiz' },
+                  { k: 'speaking', l: 'Speaking Part 2 & 3 Prompts' },
+                  { k: 'vocab', l: 'High-Band Collocation Deck' },
+                  { k: 'listening', l: 'Listening Shadowing Script' }
+                ].map(o => `
+                  <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold cursor-pointer">
+                    <input type="checkbox" data-sopt="${o.k}" ${state.studioOptions[o.k]?'checked':''} class="studio-opt-cb accent-indigo-600 w-4 h-4"/>
+                    <span>${o.l}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <button id="studio-build-nb" class="w-full py-3 rounded-2xl bg-indigo-600 text-white text-xs font-bold shadow-md">Build Custom Notebook →</button>
+            </div>
+          ` : `
+            <!-- Input Box -->
+            <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+              <div class="flex gap-1.5 bg-slate-100 p-1 rounded-xl">
+                <button data-sm="url" class="studio-mode-btn flex-1 py-1.5 rounded-lg text-xs font-bold ${state.studioInputMode==='url'?'bg-white shadow-sm text-slate-900':'text-slate-500'}">Paste Link (Simulated)</button>
+                <button data-sm="text" class="studio-mode-btn flex-1 py-1.5 rounded-lg text-xs font-bold ${state.studioInputMode==='text'?'bg-white shadow-sm text-slate-900':'text-slate-500'}">Paste Raw Text</button>
+              </div>
+              ${state.studioInputMode === 'url' ? `
+                <input id="studio-url-field" value="${escapeHtml(state.studioUrlInput)}" placeholder="https://youtube.com/watch?v=... or Google Doc / article" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+                <div class="flex flex-wrap gap-1.5">
+                  ${STUDIO_PRESETS.map((pr, idx) => `<button data-spr="${idx}" class="studio-preset-btn px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold hover:bg-indigo-100">+ ${pr.label}</button>`).join('')}
+                </div>
+              ` : `
+                <textarea id="studio-text-field" rows="3" placeholder="Paste any article, YouTube transcript, or Google Doc notes here — JS extracts real terms & quizzes live!" class="w-full p-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(state.studioTextInput)}</textarea>
+              `}
+              <button id="studio-analyze-btn" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md flex items-center justify-center gap-1.5"><i data-lucide="wand-2" class="w-4 h-4"></i> Analyze Source & Create Notebook</button>
+            </div>
+          `}
+
+          <!-- Saved Custom Notebooks Shelf -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">My Custom Notebooks (${state.customNotebooks.length})</h3>
+            </div>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${state.customNotebooks.map(n => `
+                <button data-nbid="${n.id}" class="nb-pick shrink-0 px-3 py-2 rounded-2xl border-2 text-left max-w-[180px] ${activeNb?.id===n.id?'border-indigo-600 bg-indigo-50':'border-slate-200 bg-white'}">
+                  <div class="text-[9px] font-bold uppercase text-indigo-600">${n.sourceType} · ${n.createdAt}</div>
+                  <div class="text-xs font-bold text-slate-900 truncate mt-0.5">${escapeHtml(n.title)}</div>
+                </button>`).join('')}
+            </div>
+
+            ${activeNb ? `
+              <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3 animate-in">
+                <div class="flex items-start justify-between gap-2">
+                  <div><div class="text-[10px] font-bold uppercase text-emerald-600">${activeNb.sourceType} · Band ${activeNb.bandLevel}</div><h4 class="text-sm font-extrabold text-slate-900">${escapeHtml(activeNb.title)}</h4></div>
+                  ${state.customNotebooks.length > 1 ? `<button id="delete-nb-btn" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+                </div>
+                <div class="flex gap-1 overflow-x-auto no-scrollbar bg-slate-100 p-1 rounded-xl">
+                  ${['summary','reading','speaking','vocab','listen'].map(st => `<button data-nst="${st}" class="nb-sub-btn px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize whitespace-nowrap ${state.notebookSubTab===st?'bg-white shadow-sm text-slate-900':'text-slate-500'}">${st}</button>`).join('')}
+                </div>
+
+                ${state.notebookSubTab === 'summary' ? `
+                  <ul class="space-y-2 text-xs text-slate-700 leading-relaxed list-disc pl-4">${activeNb.summary.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ul>
+                ` : state.notebookSubTab === 'reading' ? `
+                  <div class="space-y-2.5 text-xs">
+                    <div class="p-2.5 rounded-xl bg-slate-50 text-slate-700 italic">"${escapeHtml(activeNb.readingQ.sentence)}"</div>
+                    <p class="font-bold text-slate-900">${escapeHtml(activeNb.readingQ.statement)}</p>
+                    <div class="grid grid-cols-3 gap-2">${['TRUE','FALSE','NOT GIVEN'].map(o => `<button data-nbq="${o}" class="nb-quiz-opt py-2 rounded-xl font-bold border-2 ${state.notebookQuizChoice===o?'bg-indigo-600 border-indigo-600 text-white':'bg-white border-slate-200'}">${o}</button>`).join('')}</div>
+                    ${state.notebookQuizDone ? `<div class="p-2.5 rounded-xl ${state.notebookQuizChoice===activeNb.readingQ.answer?'bg-emerald-50 text-emerald-900':'bg-rose-50 text-rose-900'}">${escapeHtml(activeNb.readingQ.explain)}</div>` : ''}
+                  </div>
+                ` : state.notebookSubTab === 'speaking' ? `
+                  <div class="space-y-2">${activeNb.speakingPrompts.map(p => `<div class="p-3 rounded-xl bg-indigo-50/70 text-xs font-medium text-slate-800">${escapeHtml(p)}</div>`).join('')}</div>
+                ` : state.notebookSubTab === 'vocab' ? `
+                  <div class="space-y-1.5">${activeNb.collocations.map((c,i) => `<div class="p-2.5 rounded-xl bg-slate-50 flex items-center justify-between gap-2 text-xs"><div><div class="font-bold text-indigo-900">${escapeHtml(c.phrase)}</div><div class="text-[11px] text-slate-500">${escapeHtml(c.meaning)}</div></div><button data-nbv="${i}" class="nb-save-vocab px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold">Save</button></div>`).join('')}</div>
+                ` : `
+                  <div class="space-y-2.5">
+                    <p class="text-xs text-slate-700 leading-relaxed p-3 rounded-xl bg-amber-50 border border-amber-100">"${escapeHtml(activeNb.shadowScript)}"</p>
+                    <button id="nb-play-shadow" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5"><i data-lucide="volume-2" class="w-4 h-4"></i> Listen & Shadow Out Loud</button>
+                  </div>
+                `}
+              </div>` : ''}
+          </div>
+        </div>`;
+    }
+
+    function renderDnaTab() {
+      const days = ['M','T','W','T','F','S','S'];
+      const initials = (state.user.name || 'A').trim().slice(0,2).toUpperCase();
+      const colors = ['bg-indigo-600','bg-emerald-600','bg-rose-500','bg-amber-500','bg-violet-600'];
+      return `
+        <div class="space-y-4 animate-in">
+          <!-- Profile Header Card -->
+          <div class="p-5 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-16 h-16 rounded-2xl ${state.avatarColor} text-white flex items-center justify-center text-xl font-extrabold shadow-md shrink-0">${escapeHtml(initials)}</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2">
+                  <h2 class="text-lg font-extrabold text-slate-900 truncate">${escapeHtml(state.user.name)}</h2>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${state.isPremium?'bg-emerald-100 text-emerald-700':'bg-slate-100 text-slate-600'}">${state.isPremium?'PRO':'FREE'}</span>
+                </div>
+                <p class="text-xs text-slate-500 truncate">${escapeHtml(state.user.hometown)} · ${escapeHtml(state.user.hobby)}</p>
+                <div class="flex items-center gap-3 mt-1.5 text-[11px] font-bold">
+                  <span class="text-indigo-600">Goal ${state.user.targetBand.toFixed(1)}</span>
+                  <span class="text-amber-600">${state.streak}d streak</span>
+                  <span class="text-emerald-600">${state.xp} XP</span>
+                </div>
+              </div>
+            </div>
+            <!-- Avatar Accent & Theme Row -->
+            <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold uppercase text-slate-400 mr-1">Avatar</span>
+                ${colors.map(c => `<button data-avc="${c}" class="av-color-btn w-5 h-5 rounded-full ${c} ${state.avatarColor===c?'ring-2 ring-offset-2 ring-slate-400':''}"></button>`).join('')}
+              </div>
+              <button id="profile-theme-btn" class="px-3 py-1 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 flex items-center gap-1"><i data-lucide="${state.theme==='dark'?'sun':'moon'}" class="w-3 h-3"></i> ${state.theme==='dark'?'Light':'Dark'}</button>
+            </div>
+            <!-- Editable Profile Fields -->
+            <details class="pt-1">
+              <summary class="text-xs font-bold text-indigo-600 cursor-pointer">Edit Profile & Exam Goal</summary>
+              <div class="grid grid-cols-2 gap-2.5 mt-3">
+                <div><label class="text-[10px] font-bold uppercase text-slate-400">Name</label><input id="pf-name" value="${escapeHtml(state.user.name)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"/></div>
+                <div><label class="text-[10px] font-bold uppercase text-slate-400">Exam Days</label><input id="pf-days" type="number" min="1" max="365" value="${state.user.examDays}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"/></div>
+                <div><label class="text-[10px] font-bold uppercase text-slate-400">Hometown</label><input id="pf-home" value="${escapeHtml(state.user.hometown)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"/></div>
+                <div><label class="text-[10px] font-bold uppercase text-slate-400">Hobby</label><input id="pf-hobby" value="${escapeHtml(state.user.hobby)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"/></div>
+              </div>
+              <button id="pf-save-btn" class="mt-3 w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Save Profile</button>
+            </details>
+          </div>
+
+          <!-- Weekly Study Streak -->
+          <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2.5"><span class="text-xs font-extrabold text-slate-900">Weekly Study Streak</span><span class="text-xs font-bold text-amber-600 flex items-center gap-1"><i data-lucide="flame" class="w-3.5 h-3.5"></i> ${state.streak} days</span></div>
+            <div class="grid grid-cols-7 gap-1.5 text-center">${days.map((d,i) => `<div class="py-2 rounded-xl text-xs font-bold ${state.weeklyActivity[i]?'bg-emerald-100 text-emerald-700':'bg-slate-100 text-slate-400'}">${d}</div>`).join('')}</div>
+          </div>
+
+          <!-- Band Skill Profile Chart -->
+          <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2"><h3 class="text-sm font-extrabold text-slate-900">Band Skill Profile</h3><span class="text-xs font-bold text-indigo-600">Overall ${averageBand()}</span></div>
+            <div class="relative h-56 w-full"><canvas id="dna-radar"></canvas></div>
+          </div>
+
+          <!-- Error DNA -->
+          <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-2.5">
+            <h3 class="text-sm font-extrabold text-slate-900">Your Error DNA</h3>
+            ${state.errorDNA.map(e => `<div class="p-3 rounded-2xl bg-slate-50"><div class="flex justify-between text-xs"><span class="font-bold text-slate-900">${e.skill} · ${e.label}</span><span class="font-extrabold ${e.severity==='high'?'text-rose-600':'text-amber-600'}">${e.rate}%</span></div><div class="h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden"><div class="h-full ${e.severity==='high'?'bg-rose-500':'bg-amber-500'}" style="width:${e.rate}%"></div></div><p class="text-[11px] text-slate-500 mt-1">${e.tip}</p></div>`).join('')}
+          </div>
+
+          <!-- Saved Collocations -->
+          <div class="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2"><h3 class="text-sm font-extrabold text-slate-900">Saved Collocations (${state.vocabBank.length})</h3><button id="open-vocab-quiz" class="px-2.5 py-1 rounded-full bg-indigo-600 text-white text-[10px] font-bold">Quick Quiz</button></div>
+            <div class="space-y-1.5">${state.vocabBank.map(v => `<div class="p-2.5 rounded-xl bg-indigo-50/60 flex items-center justify-between text-xs"><div><div class="font-bold text-indigo-900">${escapeHtml(v.phrase)}</div><div class="text-[11px] text-slate-600">${escapeHtml(v.meaning)}</div></div><span class="text-[10px] text-indigo-500 font-semibold">${escapeHtml(v.source)}</span></div>`).join('')}</div>
+          </div>
+
+          <!-- Demo Controls -->
+          <div class="p-4 rounded-3xl bg-slate-900 text-white space-y-2.5">
+            <div class="text-xs font-bold text-indigo-300 uppercase">Prototype Demo Controls</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="demo-toggle-pro" class="py-2.5 rounded-xl bg-white/10 text-xs font-semibold">${state.isPremium?'Switch to Free':'Simulate Pro'}</button>
+              <button id="demo-replay-diag" class="py-2.5 rounded-xl bg-white/10 text-xs font-semibold">Replay Diagnostic</button>
+            </div>
+            <button id="demo-reset-all" class="w-full py-2 rounded-xl border border-white/15 text-rose-300 text-xs font-semibold">Reset All Demo Data</button>
+          </div>
+        </div>`;
+    }
+
+    function renderAppShell() {
+      const content =
+        state.appTab === 'home' ? renderHomeTab() :
+        state.appTab === 'speak' ? renderSpeakTab() :
+        state.appTab === 'write' ? renderWriteTab() :
+        state.appTab === 'readlisten' ? renderReadListenTab() :
+        state.appTab === 'studio' ? renderStudioTab() :
+        renderDnaTab();
+
+      const navItems = [
+        { id: 'home', label: 'Home', icon: 'home' },
+        { id: 'speak', label: 'Speak', icon: 'mic' },
+        { id: 'write', label: 'Write', icon: 'pen-line' },
+        { id: 'readlisten', label: 'R & L', icon: 'headphones' },
+        { id: 'studio', label: 'Studio', icon: 'sparkles' }
+      ];
+
+      return `
+        <div class="min-h-screen bg-[#F6F7FB] flex flex-col">
+          <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+            <div class="max-w-lg mx-auto px-3 h-14 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button id="nav-back-btn" ${state.navHistory.length===0?'disabled':''} aria-label="Back" class="p-1.5 rounded-lg border border-slate-200 text-slate-700 disabled:opacity-30 hover:bg-slate-100 transition"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+                <button id="nav-fwd-btn" ${state.navFuture.length===0?'disabled':''} aria-label="Forward" class="p-1.5 rounded-lg border border-slate-200 text-slate-700 disabled:opacity-30 hover:bg-slate-100 transition"><i data-lucide="arrow-right" class="w-4 h-4"></i></button>
+                <span class="font-extrabold text-sm tracking-tight text-slate-900 ml-1">BandLift</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="theme-toggle-btn" aria-label="Toggle dark mode" class="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 transition"><i data-lucide="${state.theme==='dark'?'sun':'moon'}" class="w-4 h-4"></i></button>
+                <button id="header-dna-btn" class="px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 border ${state.appTab==='dna'?'bg-indigo-600 text-white border-indigo-600':'bg-slate-100 text-slate-700 border-slate-200'}"><i data-lucide="user" class="w-3.5 h-3.5"></i> Profile</button>
+                ${state.isPremium
+                  ? `<span class="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">PRO</span>`
+                  : `<button id="header-upgrade-btn" class="px-2.5 py-1 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold">PRO</button>`}
+              </div>
+            </div>
+          </header>
+          <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-24">${content}</main>
+          <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200">
+            <div class="max-w-lg mx-auto grid grid-cols-5 h-16">
+              ${navItems.map(n => `<button data-tab="${n.id}" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold ${state.appTab===n.id?'text-indigo-600':'text-slate-400'}"><i data-lucide="${n.icon}" class="w-5 h-5"></i><span>${n.label}</span></button>`).join('')}
+            </div>
+          </nav>
+        </div>`;
+    }
+
+    // =========================================================================
+    // MASTER RENDER & EVENT BINDING
+    // =========================================================================
+    function render() {
+      applyTheme();
+      const root = document.getElementById('root');
+      if (radarChartInstance) { radarChartInstance.destroy(); radarChartInstance = null; }
+      if (state.view === 'welcome') root.innerHTML = renderWelcome();
+      else if (state.view === 'diagnostic') root.innerHTML = renderDiagnostic();
+      else if (state.view === 'results') root.innerHTML = renderResults();
+      else if (state.view === 'paywall') root.innerHTML = renderPaywall();
+      else root.innerHTML = renderAppShell();
+      lucide.createIcons();
+      bindEvents();
+      if (state.view === 'app' && state.appTab === 'dna') drawRadar();
+    }
+
+    function drawRadar() {
+      const ctx = document.getElementById('dna-radar');
+      if (!ctx || typeof Chart === 'undefined') return;
+      radarChartInstance = new Chart(ctx, {
+        type: 'radar',
+        data: {
+          labels: ['Speaking','Writing','Reading','Listening'],
+          datasets: [
+            { label: 'Current', data: [state.bands.speaking, state.bands.writing, state.bands.reading, state.bands.listening], backgroundColor: 'rgba(79,70,229,0.2)', borderColor: '#4F46E5', borderWidth: 2 },
+            { label: 'Target', data: [state.user.targetBand, state.user.targetBand, state.user.targetBand, state.user.targetBand], backgroundColor: 'rgba(16,185,129,0.08)', borderColor: '#10B981', borderDash: [5,5], borderWidth: 2 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 4, max: 9, ticks: { stepSize: 1, font: { size: 10 } } } }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
+      });
+    }
+
+    function runSpeechTurn(text) {
+      if (!text.trim()) return;
+      state.speakAvatarState = 'thinking';
+      render();
+      setTimeout(() => {
+        const analysis = analyzeSpeech(text);
+        state.speakLastAnalysis = analysis;
+        state.speakTurnCount++;
+        state.bands.speaking = Math.round(((state.bands.speaking + analysis.band) / 2) * 2) / 2;
+        bumpTopicProgress(state.activeTopic, 8);
+        saveState();
+        playTeacherVoice(`Great try! That sounded like a Band ${analysis.band.toFixed(1)}. Check your Band plus one upgrade below and try saying it once more.`);
+      }, 600);
+    }
+
+    function speakAudio(text) {
+      stopSpeech();
+      if (!('speechSynthesis' in window)) { showToast('Audio simulation active', 'volume-2'); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = state.listenSpeed;
+      const lang = state.listenAccent === 'British' ? 'en-GB' : state.listenAccent === 'Australian' ? 'en-AU' : 'en-US';
+      const match = window.speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith(lang));
+      if (match) u.voice = match;
+      window.speechSynthesis.speak(u);
+      showToast(`Playing ${state.listenAccent} (${state.listenSpeed}x)`, 'volume-2');
+    }
+
+    function navigateTab(nextTab) {
+      if (state.appTab === nextTab) return;
+      stopSpeech();
+      clearInterval(examInterval);
+      state.examTimerRunning = false;
+      state.navHistory.push(state.appTab);
+      if (state.navHistory.length > 25) state.navHistory.shift();
+      state.navFuture = [];
+      state.appTab = nextTab;
+      saveState();
+      render();
+    }
+
+    function applyTheme() {
+      document.body.classList.toggle('dark', state.theme === 'dark');
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+      render();
+    }
+
+    function bindEvents() {
+      const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+      bind('start-diag-btn', () => { state.view = 'diagnostic'; state.diagStep = 0; saveState(); render(); });
+      bind('skip-to-app-btn', () => { state.view = 'app'; saveState(); render(); });
+      bind('diag-back-btn', () => { if (state.diagStep === 0) state.view = 'welcome'; else state.diagStep--; saveState(); render(); });
+      document.querySelectorAll('.d-target').forEach(b => b.onclick = () => { state.user.targetBand = parseFloat(b.dataset.target); saveState(); render(); });
+      document.querySelectorAll('.d-sc').forEach(b => b.onclick = () => { state.diagAnswers.speakingChoice = b.dataset.sc; render(); });
+      document.querySelectorAll('.d-r1').forEach(b => b.onclick = () => { state.diagAnswers.reading1 = b.dataset.r1; render(); });
+      document.querySelectorAll('.d-wc').forEach(b => b.onclick = () => { state.diagAnswers.writingChoice = b.dataset.wc; render(); });
+      bind('diag-next-btn', () => {
+        if (state.diagStep === 0) {
+          const n = document.getElementById('d-name').value.trim(), h = document.getElementById('d-home').value.trim(), hb = document.getElementById('d-hobby').value.trim();
+          if (n) state.user.name = n; if (h) state.user.hometown = h; if (hb) state.user.hobby = hb;
+        }
+        if (state.diagStep < 3) { state.diagStep++; saveState(); render(); }
+        else {
+          state.bands.speaking = state.diagAnswers.speakingChoice === 'b75' ? 7.0 : state.diagAnswers.speakingChoice === 'b65' ? 6.5 : 5.5;
+          state.bands.reading = state.diagAnswers.reading1 === 'FALSE' ? 7.0 : 6.0;
+          state.bands.writing = state.diagAnswers.writingChoice === 'strong' ? 6.5 : 5.5;
+          state.view = 'results'; saveState(); render();
+        }
+      });
+
+      bind('go-paywall-btn', () => { state.view = 'paywall'; saveState(); render(); });
+      bind('paywall-skip-btn', () => { state.view = 'app'; saveState(); render(); });
+      document.querySelectorAll('.plan-pick').forEach(b => b.onclick = () => openCheckoutModal(b.dataset.plan));
+      bind('open-checkout-btn', () => openCheckoutModal('quarterly'));
+
+      bind('header-upgrade-btn', () => openCheckoutModal('quarterly'));
+      bind('nav-back-btn', () => { if (!state.navHistory.length) return; stopSpeech(); state.navFuture.push(state.appTab); state.appTab = state.navHistory.pop(); saveState(); render(); });
+      bind('nav-fwd-btn', () => { if (!state.navFuture.length) return; stopSpeech(); state.navHistory.push(state.appTab); state.appTab = state.navFuture.pop(); saveState(); render(); });
+      bind('theme-toggle-btn', toggleTheme);
+      bind('profile-theme-btn', toggleTheme);
+      bind('header-dna-btn', () => navigateTab('dna'));
+      document.querySelectorAll('.nav-tab').forEach(b => b.onclick = () => navigateTab(b.dataset.tab));
+      document.querySelectorAll('.home-task').forEach(b => b.onclick = () => navigateTab(b.dataset.goto));
+      document.querySelectorAll('.av-color-btn').forEach(b => b.onclick = () => { state.avatarColor = b.dataset.avc; saveState(); render(); });
+      bind('pf-save-btn', () => {
+        const n = document.getElementById('pf-name').value.trim();
+        const d = parseInt(document.getElementById('pf-days').value, 10);
+        const h = document.getElementById('pf-home').value.trim();
+        const hb = document.getElementById('pf-hobby').value.trim();
+        if (n) state.user.name = n;
+        if (!isNaN(d) && d > 0) state.user.examDays = d;
+        if (h) state.user.hometown = h;
+        if (hb) state.user.hobby = hb;
+        saveState(); showToast('Profile saved!', 'check-circle-2'); render();
+      });
+      document.querySelectorAll('.topic-pack-btn').forEach(b => b.onclick = () => { state.activeTopic = b.dataset.tpack; showToast(`Topic Pack: ${activeTopicPack().name}`); saveState(); render(); });
+      bind('open-calc-btn', openBandCalcModal);
+      bind('open-desc-btn', openDescriptorsModal);
+      bind('open-commute-btn', openCommuteModal);
+
+      // Speaking
+      document.querySelectorAll('.speak-part-btn').forEach(b => b.onclick = () => { stopSpeech(); state.speakPart = b.dataset.part; state.speakLastAnalysis = null; render(); });
+      bind('toggle-pressure-btn', () => { state.speakPressure = !state.speakPressure; render(); });
+      bind('start-p2-timer', () => toggleExamTimer(120));
+      bind('unlock-from-speak', () => openCheckoutModal('quarterly'));
+      bind('hear-examiner-btn', () => {
+        const tp = activeTopicPack();
+        const pt = state.speakPart === 'part1' ? tp.speakP1 : state.speakPart === 'part2' ? tp.speakP2 : tp.speakP3;
+        playTeacherVoice(pt);
+      });
+      const p2n = document.getElementById('part2-notes'); if (p2n) p2n.oninput = e => { state.speakPart2Notes = e.target.value; };
+      bind('mic-sim-btn', () => {
+        if (!state.speakRecording) {
+          stopSpeech(); state.speakRecording = true; state.speakAvatarState = 'listening'; state.speakTimer = 0;
+          clearInterval(timerInterval);
+          timerInterval = setInterval(() => { state.speakTimer++; const lbl = document.getElementById('mic-timer-label'); if (lbl) lbl.textContent = `Listening… ${state.speakTimer}s`; }, 1000);
+          render();
+        } else {
+          state.speakRecording = false; clearInterval(timerInterval);
+          runSpeechTurn(`Um, actually I think ${activeTopicPack().name.toLowerCase()} is very good to discuss because in ${state.user.hometown} people see it a lot.`);
+        }
+      });
+      document.querySelectorAll('.speak-preset-btn').forEach(b => b.onclick = () => {
+        const tp = activeTopicPack();
+        const txt = b.dataset.preset === 'b6'
+          ? `Um, actually ${tp.name.toLowerCase()} is very important in ${state.user.hometown} and like, a lot of people think it is very good to improve.`
+          : `Regarding ${tp.name.toLowerCase()}, what matters most is sustainable long-term policy combined with everyday habits like ${tp.vocab[0]}.`;
+        runSpeechTurn(txt);
+      });
+      bind('custom-speak-send', () => runSpeechTurn(document.getElementById('custom-speak-input').value));
+      bind('retry-upgraded-btn', () => { completeTask('speak'); state.speakAvatarState = 'happy'; render(); setTimeout(() => { if (state.speakAvatarState === 'happy') { state.speakAvatarState = 'idle'; render(); } }, 2400); });
+
+      // Writing
+      document.querySelectorAll('.write-sub-btn').forEach(b => b.onclick = () => { state.writeTab = b.dataset.wt; render(); });
+      document.querySelectorAll('.write-task-btn').forEach(b => b.onclick = () => { state.writeTaskType = b.dataset.tt; state.essayAnalysis = null; state.selectedHighlight = null; clearInterval(examInterval); state.examTimerRunning = false; state.examTimerSec = 0; render(); });
+      bind('toggle-write-timer', () => toggleExamTimer(state.writeTaskType === 'task1' ? 1200 : 2400));
+      document.querySelectorAll('.w-drill-opt').forEach(b => b.onclick = () => {
+        const idx = Number(b.dataset.wd), opt = WRITING_DRILLS[state.writeDrillIdx].options[idx];
+        state.writeDrillFeedback = { idx, correct: opt.correct, explain: opt.explain };
+        if (opt.correct) completeTask('write');
+        render();
+      });
+      bind('next-wdrill-btn', () => { state.writeDrillIdx = (state.writeDrillIdx + 1) % WRITING_DRILLS.length; state.writeDrillFeedback = null; render(); });
+      const eInput = document.getElementById('essay-input'); if (eInput) eInput.oninput = e => { if (state.writeTaskType === 'task1') state.task1Text = e.target.value; else state.essayText = e.target.value; };
+      bind('analyze-essay-btn', () => {
+        const txt = state.writeTaskType === 'task1' ? state.task1Text : state.essayText;
+        state.essayAnalysis = runEssayAnalysis(txt); state.selectedHighlight = null; state.bands.writing = state.essayAnalysis.band;
+        completeTask('write'); bumpTopicProgress(state.activeTopic, 10); saveState(); render();
+      });
+      document.querySelectorAll('[data-hl-idx]').forEach(el => el.onclick = () => { state.selectedHighlight = ESSAY_RULES[Number(el.dataset.hlIdx)]; render(); });
+      bind('swap-hl-btn', () => {
+        const h = state.selectedHighlight;
+        if (h && h.swap) {
+          if (state.writeTaskType === 'task1') state.task1Text = state.task1Text.replace(h.pattern, h.swap);
+          else state.essayText = state.essayText.replace(h.pattern, h.swap);
+          const txt = state.writeTaskType === 'task1' ? state.task1Text : state.essayText;
+          state.essayAnalysis = runEssayAnalysis(txt); state.selectedHighlight = null; state.xp += 10; showToast('+10 XP · Upgraded phrase!'); saveState(); render();
+        }
+      });
+
+      // Reading & Listening
+      document.querySelectorAll('.rl-sub-btn').forEach(b => b.onclick = () => { stopSpeech(); state.rlTab = b.dataset.rl; render(); });
+      document.querySelectorAll('.rft-btn').forEach(b => b.onclick = () => { state.readingFilterType = b.dataset.rft; state.readingSelectedId = null; state.readingSubmitted = false; render(); });
+      document.querySelectorAll('.rp-pick').forEach(b => b.onclick = () => { state.readingSelectedId = b.dataset.rid; state.readingSelectedOption = null; state.readingPinnedSentence = null; state.readingSubmitted = false; render(); });
+      bind('toggle-read-timer', () => toggleExamTimer(900));
+      document.querySelectorAll('.read-sent').forEach(b => b.onclick = () => { state.readingPinnedSentence = b.dataset.sid; render(); });
+      document.querySelectorAll('.read-opt').forEach(b => b.onclick = () => { state.readingSelectedOption = b.dataset.ro; render(); });
+      bind('submit-read-btn', () => {
+        if (!state.readingSelectedOption) return showToast('Pick an answer first', 'info');
+        const list = READING_LIBRARY.filter(r => state.readingFilterType === 'ALL' || r.type === state.readingFilterType);
+        const p = list.find(r => r.id === state.readingSelectedId) || list[0];
+        state.readingSubmitted = true;
+        if (state.readingSelectedOption === p.correctOption) { completeTask('readlisten'); bumpTopicProgress(p.topic, 12); }
+        saveState(); render();
+      });
+      document.querySelectorAll('.save-col-btn').forEach(b => b.onclick = () => {
+        const list = READING_LIBRARY.filter(r => state.readingFilterType === 'ALL' || r.type === state.readingFilterType);
+        const p = list.find(r => r.id === state.readingSelectedId) || list[0];
+        const col = p.collocations[Number(b.dataset.col)];
+        if (!state.vocabBank.some(v => v.phrase === col.phrase)) { state.vocabBank.unshift({ ...col, source: p.topic }); state.xp += 5; saveState(); showToast(`Saved "${col.phrase}"`); }
+        else showToast('Already saved');
+      });
+
+      document.querySelectorAll('.lp-pick').forEach(b => b.onclick = () => { stopSpeech(); state.listenIdx = Number(b.dataset.lidx); state.listenAnswer = null; state.listenSubmitted = false; state.listenShowTranscript = false; render(); });
+      document.querySelectorAll('.listen-sp').forEach(b => b.onclick = () => { state.listenSpeed = parseFloat(b.dataset.sp); render(); });
+      document.querySelectorAll('.listen-ac').forEach(b => b.onclick = () => { state.listenAccent = b.dataset.ac; render(); });
+      bind('play-full-clip', () => speakAudio(LISTENING_LIBRARY[state.listenIdx].transcript));
+      bind('play-key-clip', () => speakAudio(LISTENING_LIBRARY[state.listenIdx].keySentence));
+      document.querySelectorAll('.listen-opt').forEach(b => b.onclick = () => { state.listenAnswer = Number(b.dataset.la); render(); });
+      bind('submit-listen-btn', () => {
+        if (state.listenAnswer === null) return showToast('Select an answer first', 'info');
+        state.listenSubmitted = true;
+        if (state.listenAnswer === LISTENING_LIBRARY[state.listenIdx].correctIndex) completeTask('readlisten');
+        saveState(); render();
+      });
+      bind('toggle-transcript-btn', () => { state.listenShowTranscript = !state.listenShowTranscript; render(); });
+
+      // Custom Source Studio
+      document.querySelectorAll('.studio-mode-btn').forEach(b => b.onclick = () => { state.studioInputMode = b.dataset.sm; render(); });
+      const suf = document.getElementById('studio-url-field'); if (suf) suf.oninput = e => { state.studioUrlInput = e.target.value; };
+      const stf = document.getElementById('studio-text-field'); if (stf) stf.oninput = e => { state.studioTextInput = e.target.value; };
+      document.querySelectorAll('.studio-preset-btn').forEach(b => b.onclick = () => {
+        const pr = STUDIO_PRESETS[Number(b.dataset.spr)];
+        state.studioUrlInput = pr.url;
+        render();
+      });
+      bind('studio-analyze-btn', () => {
+        let pending = null;
+        if (state.studioInputMode === 'url') {
+          const url = state.studioUrlInput.trim();
+          if (!url) return showToast('Paste a URL or tap a sample preset', 'info');
+          const match = STUDIO_PRESETS.find(p => url.includes(p.url) || url.toLowerCase().includes(p.sourceType.toLowerCase().split(' ')[0]));
+          const base = match || STUDIO_PRESETS[0];
+          const srcType = url.includes('youtube') || url.includes('youtu.be') ? 'YouTube' : url.includes('docs.google') ? 'Google Doc' : 'Web Article';
+          pending = { ...base, url, sourceType: srcType, title: match ? match.title : `Custom ${srcType} Study Pack` };
+        } else {
+          const raw = state.studioTextInput.trim();
+          if (raw.length < 25) return showToast('Paste at least 1–2 sentences to analyze', 'info');
+          pending = { sourceType: 'Pasted Notes', url: 'Local Text', title: raw.split(/\s+/).slice(0,5).join(' ') + '…', rawText: raw, bandLevel: 'Custom' };
+        }
+        state.studioPendingSource = pending;
+        state.studioStage = 'analyzing';
+        state.studioAnalyzeStep = 0;
+        render();
+        setTimeout(() => { state.studioAnalyzeStep = 1; render(); }, 650);
+        setTimeout(() => { state.studioAnalyzeStep = 2; render(); }, 1300);
+        setTimeout(() => { state.studioStage = 'configure'; render(); }, 1900);
+      });
+      bind('studio-cancel-cfg', () => { state.studioStage = 'input'; state.studioPendingSource = null; render(); });
+      document.querySelectorAll('.studio-opt-cb').forEach(cb => cb.onchange = e => { state.studioOptions[e.target.dataset.sopt] = e.target.checked; });
+      bind('studio-build-nb', () => {
+        const src = state.studioPendingSource;
+        const nb = buildNotebookFromRaw(src.title, src.sourceType, src.url, src.rawText, src.bandLevel);
+        state.customNotebooks.unshift(nb);
+        state.activeNotebookId = nb.id;
+        state.notebookSubTab = 'summary';
+        state.notebookQuizChoice = null;
+        state.notebookQuizDone = false;
+        state.studioStage = 'input';
+        state.studioPendingSource = null;
+        state.xp += 30;
+        saveState();
+        celebrate();
+        showToast('+30 XP · Custom Notebook created!', 'sparkles');
+        render();
+      });
+      document.querySelectorAll('.nb-pick').forEach(b => b.onclick = () => { state.activeNotebookId = b.dataset.nbid; state.notebookQuizChoice = null; state.notebookQuizDone = false; render(); });
+      document.querySelectorAll('.nb-sub-btn').forEach(b => b.onclick = () => { state.notebookSubTab = b.dataset.nst; render(); });
+      bind('delete-nb-btn', () => {
+        state.customNotebooks = state.customNotebooks.filter(n => n.id !== state.activeNotebookId);
+        state.activeNotebookId = state.customNotebooks[0]?.id || null;
+        saveState(); showToast('Notebook removed'); render();
+      });
+      document.querySelectorAll('.nb-quiz-opt').forEach(b => b.onclick = () => { state.notebookQuizChoice = b.dataset.nbq; state.notebookQuizDone = true; render(); });
+      document.querySelectorAll('.nb-save-vocab').forEach(b => b.onclick = () => {
+        const nb = state.customNotebooks.find(n => n.id === state.activeNotebookId);
+        const col = nb.collocations[Number(b.dataset.nbv)];
+        if (!state.vocabBank.some(v => v.phrase === col.phrase)) { state.vocabBank.unshift({ ...col, source: 'Studio' }); saveState(); showToast(`Saved "${col.phrase}"`); }
+        else showToast('Already saved');
+      });
+      bind('nb-play-shadow', () => {
+        const nb = state.customNotebooks.find(n => n.id === state.activeNotebookId);
+        if (nb) speakAudio(nb.shadowScript);
+      });
+
+      // DNA & Demo
+      bind('open-vocab-quiz', openVocabQuizModal);
+      bind('demo-toggle-pro', () => { state.isPremium = !state.isPremium; saveState(); showToast(state.isPremium?'Pro unlocked':'Switched to Free'); render(); });
+      bind('demo-replay-diag', () => { state.view = 'welcome'; state.diagStep = 0; saveState(); render(); });
+      bind('demo-reset-all', () => { try { localStorage.removeItem(STORAGE_KEY); } catch (e) {} state = structuredClone(DEFAULT_STATE); showToast('All demo data reset'); render(); });
+    }
+
+    render();
+  </script>
+</body>
+</html>
